@@ -21,7 +21,7 @@ import re
 import struct
 from collections import deque
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "mockup", "fonts")
@@ -335,11 +335,62 @@ def redraw_segments(font, w, h, cov, scale, out, new_x):
     points = segment_line_points() + segment_line_points(ellipses=True)
     labels, count = indicator_regions(points)
     rw, rh = len(labels[0]), len(labels)
-    strokes = {(min(tw - 1, int(x * sx)), min(th - 1, int(y * sy))) for x, y in points}
-    # Thinning can remove endpoints at the edge of the glyph. Retain every
-    # original boundary pixel so arcs and diagonals reach the frame.
-    lines = thin(strokes) | {(x, y) for x, y in strokes
-                             if x == 0 or y == 0 or x == tw - 1 or y == th - 1}
+    # Rasterize curves separately, so intersections cannot bend the straight
+    # lines. Process each curve row without erasing its endpoints.
+    curve_points = segment_line_points(ellipses=True)
+    curves = {(min(tw - 1, int(x * sx)), min(th - 1, int(y * sy))) for x, y in curve_points}
+    # Connect successive points with a one-pixel stroke. Treat clipped arcs
+    # and the two ellipses as separate paths instead of bridging their ends.
+    curve_image = Image.new("1", (tw, th))
+    draw = ImageDraw.Draw(curve_image)
+    previous = None
+    last_sample = None
+    for x, y in curve_points:
+        sample = (x * sx, y * sy)
+        if previous is not None and math.dist(sample, previous) > 2:
+            last_sample = None
+        previous = sample
+        if last_sample is not None and math.dist(sample, last_sample) < 0.8:
+            continue
+        point = (min(tw - 1, int(sample[0])), min(th - 1, int(sample[1])))
+        if last_sample is not None:
+            last_point = (min(tw - 1, int(last_sample[0])), min(th - 1, int(last_sample[1])))
+            draw.line((last_point, point), fill=1, width=1)
+        else:
+            draw.point(point, fill=1)
+        last_sample = sample
+    # Use a single symmetric ellipse raster for the two top corners. Sampling
+    # the left and right sides independently can make their steps uneven.
+    upper = Image.new("1", (tw, th))
+    upper_draw = ImageDraw.Draw(upper)
+    xscale = 41 * sx / INDICATOR_WIDTH
+    yscale = 80 * sy / INDICATOR_HEIGHT
+    upper_draw.ellipse(tuple(round(v) for v in (
+        (37.5 - 41.817567) * xscale, (40.390713 - 46.273506) * yscale,
+        (37.5 + 41.817567) * xscale, (40.390713 + 46.273506) * yscale)),
+        outline=1, width=1)
+    top_band = int(24.5 * yscale)
+    for y in range(top_band):
+        for x in range(tw):
+            curve_image.putpixel((x, y), upper.getpixel((x, y)))
+    lines = {(x, y) for y in range(th) for x in range(tw) if curve_image.getpixel((x, y))}
+
+    # One pixel per row for verticals and diagonals, sampled at the same row
+    # centres throughout. The diagonals stay parallel even at crossings.
+    xscale = 41 * sx / INDICATOR_WIDTH
+    for y in range(th):
+        svg_y = (y + 0.5) / (80 * sy) * INDICATOR_HEIGHT
+        for svg_x in (24.5, 50.5):
+            lines.add((int(svg_x * xscale), y))
+        for x0, x1 in ((33.603631, -23.160111), (59.150054, 2.386313),
+                       (84.696478, 27.932737), (110.242902, 53.479160)):
+            svg_x = x0 + (x1 - x0) * svg_y / INDICATOR_HEIGHT
+            if 0 <= svg_x < INDICATOR_WIDTH:
+                lines.add((int(svg_x * xscale), y))
+    for svg_y, x0, x1 in ((24.5, 0, 76), (109, 0, 24.5), (119.5, 24.5, 76)):
+        y = int(svg_y * 80 * sy / INDICATOR_HEIGHT)
+        for x in range(int(x0 * xscale), min(tw, int(x1 * xscale) + 1)):
+            lines.add((x, y))
 
     def region(x, y):
         ix, iy = min(rw - 1, int(x * 4)), min(rh - 1, int(y * 4))
@@ -355,6 +406,26 @@ def redraw_segments(font, w, h, cov, scale, out, new_x):
                     if 0 <= nx < rw and 0 <= ny < rh and labels[ny][nx] >= 0:
                         return labels[ny][nx]
         return -1
+
+    # Choose each region's checker phase so that as many cells as possible
+    # next to a divider are coloured. This makes the one-pixel line visible
+    # without widening it or introducing solid patches in the checkerboard.
+    phase_votes = [[0, 0] for _ in range(count)]
+    for ty in range(th):
+        for tx in range(tw):
+            if (tx, ty) in lines or (tx + 0.5) / sx >= 41:
+                continue
+            r = region((tx + 0.5) / sx, (ty + 0.5) / sy)
+            if r >= 0 and any((tx + dx, ty + dy) in lines
+                              for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))):
+                phase_votes[r][(tx + ty) % 2] += 1
+    phases = [0 if even >= odd else 1 for even, odd in phase_votes]
+    # Keep the original checker phase in these small areas, where changing
+    # phase makes adjacent dots touch across the curved divider.
+    for tx, ty in ((28, 3), (27, 29), (4, 59)):
+        r = region((tx + 0.5) / sx, (ty + 0.5) / sy)
+        if r >= 0:
+            phases[r] = 0
 
     for code, g in font["chars"].items():
         key = (g["x"], g["w"])
@@ -384,10 +455,22 @@ def redraw_segments(font, w, h, cov, scale, out, new_x):
                 if (tx, ty) in lines or r < 0:
                     value = 0.0
                 elif g["x"] == ref["x"]:
-                    value = float((tx + ty) % 2 == 0)
+                    value = float((tx + ty) % 2 == phases[r])
                 else:
                     value = float(lit[r])
                 out[ty][ox + tx] = value
+        if g["x"] == ref["x"]:
+            # A change of checker phase across a small region can leave two
+            # coloured pixels touching by an edge. Remove only the conflicting
+            # odd-phase pixel, preserving the one-pixel divider and the rest
+            # of the checkerboard.
+            snapshot = [row[ox:ox + tw] for row in out]
+            for ty in range(th):
+                for tx in range(tw):
+                    if (tx + ty) % 2 and snapshot[ty][tx] and any(
+                        0 <= tx + dx < tw and 0 <= ty + dy < th and snapshot[ty + dy][tx + dx]
+                        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))):
+                        out[ty][ox + tx] = 0.0
 
 
 def level(c, antialias):
