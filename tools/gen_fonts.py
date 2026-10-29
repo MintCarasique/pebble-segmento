@@ -211,6 +211,8 @@ def decimate_font(font, w, h, cov, scale):
         x += len(cols)
     if font.get("redraw"):
         redraw_segments(font, w, h, cov, scale, out, new_x)
+    if font.get("straighten_17"):
+        straighten_17_segments(font, out, new_x)
 
     r = lambda n: js_round(n * scale)
     font["lh"] = r(font["lh"])
@@ -220,6 +222,61 @@ def decimate_font(font, w, h, cov, scale):
                  xo=r(g["xo"]), yo=r(g["yo"]), xa=r(g["xa"]))
     return out_w, target_h, out
 
+
+
+def straighten_17_segments(font, out, new_x):
+    """Replace recognizable half-cells with straight pixel diagonals."""
+    columns = ((0, 11), (11, 23), (23, 33))
+    rows = ((0, 10), (10, 26), (26, 37), (37, 54), (54, 64))
+    for code in range(ord("0"), ord("9") + 1):
+        g = font["chars"][code]
+        ox = new_x[(g["x"], g["w"])]
+        for y0, y1 in rows:
+            if code == ord("8") and (y0, y1) == (26, 37):
+                continue  # The middle of 8 has crossed half-segments.
+            for x0, x1 in columns:
+                width, height = x1 - x0, y1 - y0
+                pixels = [(x, y, out[y0 + y][ox + x0 + x] >= 0.5)
+                          for y in range(height) for x in range(width)]
+                def triangle(x, y, shape):
+                    a, b = (x + 0.5) / width, (y + 0.5) / height
+                    return (a + b >= 1, a + b <= 1, a >= b, a <= b)[shape]
+                errors = [sum(triangle(x, y, shape) != value for x, y, value in pixels)
+                          for shape in range(4)]
+                shape = min(range(4), key=errors.__getitem__)
+                full_error = min(sum(value for _, _, value in pixels),
+                                 sum(not value for _, _, value in pixels))
+                if errors[shape] > len(pixels) * 0.18 or errors[shape] >= full_error:
+                    continue
+                for x, y, _ in pixels:
+                    out[y0 + y][ox + x0 + x] = float(triangle(x, y, shape))
+        if code == ord("8"):
+            # Rebuild the two crossed middle cells from straight diagonals;
+            # this also removes isolated pixels from the scaled source.
+            for y in range(26, 37):
+                t = y - 26
+                for x in range(33):
+                    lit = True
+                    if x < 11:
+                        lit = x >= (t if t <= 5 else 10 - t)
+                        if t > 5 and x == t - 1:
+                            lit = False
+                    elif x >= 23:
+                        lit = x <= (32 - t if t <= 5 else 22 + t)
+                        if t <= 5 and x == 23 + t:
+                            lit = False
+                    out[y][ox + x] = float(lit)
+            # The crossed dividers are shaded, like the other segment
+            # boundaries, rather than transparent black cuts.
+            for t in range(11):
+                x = 23 + t if t <= 5 else t - 1
+                out[26 + t][ox + x] = 2 / 3
+        # Restore vertical dividers wherever two lit cells meet. Rebuilding a
+        # triangular cell can otherwise overwrite the original shaded pixel.
+        for y in range(64):
+            for x in (10, 22):
+                if out[y][ox + x - 1] >= 0.5 and out[y][ox + x + 1] >= 0.5:
+                    out[y][ox + x] = 2 / 3
 
 NEIGHBOURS_8 = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
@@ -482,6 +539,7 @@ def level(c, antialias):
 def convert(source, antialias, scale):
     font = parse_fnt(os.path.join(SOURCE, source + ".fnt"))
     w, h, cov = coverage(Image.open(os.path.join(SOURCE, font["file"])))
+    font["straighten_17"] = source == "segments80_2"
     font["redraw"] = source == "segments80"  # the 34-segment font, see redraw_segments()
     if scale != 1:
         shrink = decimate_font if source.startswith("segments") else scale_font
