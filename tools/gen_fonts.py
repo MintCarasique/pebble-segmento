@@ -19,6 +19,7 @@ import math
 import os
 import re
 import struct
+from collections import deque
 
 from PIL import Image
 
@@ -258,94 +259,135 @@ def grow(mask, w, h, value, times=1):
     return mask
 
 
-# The lines between the 34 segments, measured on the original 80px glyphs (a 42x80 cell whose
-# last column is empty):
-SEGMENT_COLUMNS = (13.5, 27.5)             # between the three columns, full height
-# (y, from x, to x): under the top band; over the bottom band in the middle and right columns,
-# which the left column has higher up instead
-SEGMENT_ROWS = ((13.5, 0, 41), (66.5, 13.5, 41), (60.5, 0, 13.5))
-DIAGONAL_NORMAL = (0.912, 0.410)           # four parallel diagonals: normal . (x, y) = offset
-DIAGONAL_OFFSETS = (18.4, 31.8, 45.2, 58.6)
-# Two circles centred on the cell, over its top and bottom parts, overlapping in the middle;
-# they're wider than the cell and cut by the outline. (centre x, centre y, radius, from y, to y):
-# the bottom one goes on down the sides into the bottom band, but not across its bottom
-CIRCLES = ((20.5, 22.75, 24.25, 10, 80), (20.5, 54.0, 22.25, 0, 70))
-# The cell is a full rectangle. Each corner has a quarter circle in it that cuts off a corner
-# segment: a digit lighting that segment has a square corner with the arc as a line inside it,
-# one that doesn't has a rounded corner.
-OUTLINE = (0, 0, 41, 80)  # left, top, right, bottom
-CORNER_RADIUS = 16.2
+# Indicator geometry from indicator-exact-scheme.svg, in its 76 x 145 viewBox.
+# The source bitmap occupies 41 of the 42 columns in the 80px glyph cell.
+INDICATOR_WIDTH, INDICATOR_HEIGHT = 76, 145
 
 
 def in_outline(x, y):
-    left, top, right, bottom = OUTLINE
-    return left <= x <= right and top <= y <= bottom
+    return 0 <= x < 41 and 0 <= y < 80
 
 
-def segment_line_points(step=0.1):
-    """Points along every line of the 34-segment grid, in the 80px font's coordinates."""
-    left, top, right, bottom = OUTLINE
+def segment_line_points(step=0.1, ellipses=False):
+    """Sample the SVG's dividers and complete ellipses in source-glyph coordinates."""
     points = []
-    for x in SEGMENT_COLUMNS:
-        points += [(x, top + i * step) for i in range(int((bottom - top) / step))]
-    for y, x0, x1 in SEGMENT_ROWS:
-        points += [(x0 + i * step, y) for i in range(int((x1 - x0) / step))]
-    nx, ny = DIAGONAL_NORMAL
-    for c in DIAGONAL_OFFSETS:
-        points += [((c - ny * y) / nx, y) for y in (top + i * step for i in range(int((bottom - top) / step)))]
-    for cx, cy, r, y0, y1 in CIRCLES:
-        n = int(2 * math.pi * r / step)
-        arc = [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
-        points += [(x, y) for x, y in arc if y0 <= y <= y1]
-    r = CORNER_RADIUS
-    for cx, cy, start in ((left + r, top + r, 180), (right - r, top + r, 270),
-                          (right - r, bottom - r, 0), (left + r, bottom - r, 90)):
-        n = int(math.pi / 2 * r / step)
-        points += [(cx + r * math.cos(math.radians(start + 90 * i / n)), cy + r * math.sin(math.radians(start + 90 * i / n)))
-                   for i in range(n + 1)]
-    return [(x, y) for x, y in points if in_outline(x, y)]
+    def line(x0, y0, x1, y1):
+        n = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / step))
+        points.extend((x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)
+                      for i in range(n + 1))
+
+    for x in (24.5, 50.5):
+        line(x, 0, x, 145)
+    for y, x0, x1 in ((24.5, 0, 76), (109, 0, 24.5), (119.5, 24.5, 76)):
+        line(x0, y, x1, y)
+    for x0, x1 in ((33.603631, -23.160111), (59.150054, 2.386313),
+                   (84.696478, 27.932737), (110.242902, 53.479160)):
+        line(x0, 0, x1, 145)
+    if not ellipses:
+        return [(x * 41 / INDICATOR_WIDTH, y * 80 / INDICATOR_HEIGHT)
+                for x, y in points if 0 <= x < INDICATOR_WIDTH and 0 <= y < INDICATOR_HEIGHT]
+    points = []
+    for cy in (40.390713, 103.609287):
+        n = math.ceil(2 * math.pi * 46.273506 / step)
+        points.extend((37.5 + 41.817567 * math.cos(2 * math.pi * i / n),
+                       cy + 46.273506 * math.sin(2 * math.pi * i / n)) for i in range(n))
+    return [(x * 41 / INDICATOR_WIDTH, y * 80 / INDICATOR_HEIGHT)
+            for x, y in points if 0 <= x < INDICATOR_WIDTH and 0 <= y < INDICATOR_HEIGHT]
+
+
+def indicator_regions(points, resolution=4):
+    """Label the areas enclosed by the SVG grid at a higher resolution."""
+    rw, rh = 41 * resolution, 80 * resolution
+    walls = {(min(rw - 1, int(x * resolution)), min(rh - 1, int(y * resolution)))
+             for x, y in points}
+    # Diagonal pixels must also block four-connected flood filling.
+    for x, y in list(walls):
+        if (x + 1, y + 1) in walls:
+            walls.add((x + 1, y))
+        if (x - 1, y + 1) in walls:
+            walls.add((x - 1, y))
+    labels = [[-1] * rw for _ in range(rh)]
+    for x, y in walls:
+        labels[y][x] = -2
+    count = 0
+    for y in range(rh):
+        for x in range(rw):
+            if labels[y][x] != -1:
+                continue
+            labels[y][x] = count
+            queue = deque([(x, y)])
+            while queue:
+                px, py = queue.popleft()
+                for nx, ny in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)):
+                    if 0 <= nx < rw and 0 <= ny < rh and labels[ny][nx] == -1:
+                        labels[ny][nx] = count
+                        queue.append((nx, ny))
+            count += 1
+    return labels, count
 
 
 def redraw_segments(font, w, h, cov, scale, out, new_x):
-    """Draws the full-width glyphs of the 34-segment font again at the smaller size. Leaving out
-    rows and columns, as for the other clock fonts, breaks up its thin diagonals and arcs, so
-    instead: each lit glyph, with its lines closed, is scaled with smooth edges, and the lines
-    between the segments (SEGMENT_*, CIRCLES and the corner arcs above) are drawn again at the
-    new size, unbroken and one pixel wide."""
+    """Use the SVG grid both to identify lit regions and to draw their boundaries."""
     ref = font["chars"][ord("#")]
     cell_w = ref["w"]
     tw, th = js_round(cell_w * scale), js_round(h * scale)
     sx, sy = tw / cell_w, th / h
-    samples = 4
+    points = segment_line_points() + segment_line_points(ellipses=True)
+    labels, count = indicator_regions(points)
+    rw, rh = len(labels[0]), len(labels)
+    strokes = {(min(tw - 1, int(x * sx)), min(th - 1, int(y * sy))) for x, y in points}
+    # Thinning can remove endpoints at the edge of the glyph. Retain every
+    # original boundary pixel so arcs and diagonals reach the frame.
+    lines = thin(strokes) | {(x, y) for x, y in strokes
+                             if x == 0 or y == 0 or x == tw - 1 or y == th - 1}
 
-    def scaled(test):
-        return [[sum(test((tx + (i + 0.5) / samples) / sx, (ty + (j + 0.5) / samples) / sy)
-                     for j in range(samples) for i in range(samples)) / samples ** 2
-                 for tx in range(tw)] for ty in range(th)]
+    def region(x, y):
+        ix, iy = min(rw - 1, int(x * 4)), min(rh - 1, int(y * 4))
+        label = labels[iy][ix]
+        if label >= 0:
+            return label
+        # A sample may land on a high-resolution wall even when the final
+        # one-pixel divider is elsewhere. Assign it to the nearest region.
+        for radius in range(1, 5):
+            for dy in range(-radius, radius + 1):
+                for dx in range(-radius, radius + 1):
+                    nx, ny = ix + dx, iy + dy
+                    if 0 <= nx < rw and 0 <= ny < rh and labels[ny][nx] >= 0:
+                        return labels[ny][nx]
+        return -1
 
-    strokes = {(min(tw - 1, math.floor(x * sx)), min(th - 1, math.floor(y * sy))) for x, y in segment_line_points()}
-    lines = thin(strokes)
-    outline = scaled(in_outline)
-    # In the unlit cell's checkerboard a one-pixel line hardly shows, so the gap there is two
-    # pixels wide, as the original's gaps between the dots are
-    near_line = lines | {(x + 1, y) for x, y in lines}
-
-    for g in font["chars"].values():
+    for code, g in font["chars"].items():
         key = (g["x"], g["w"])
         if g["w"] != cell_w or key not in new_x:
             continue
         ox = new_x[key]
-        if g["x"] == ref["x"]:
-            fill = [[1.0 if outline[ty][tx] >= 0.5 and (tx + ty) % 2 == 0 and (tx, ty) not in near_line else 0.0
-                     for tx in range(tw)] for ty in range(th)]
-        else:
+        if g["x"] != ref["x"]:
+            # Closing removes the original 1px separators before voting; each
+            # area is then entirely lit or unlit, including its small corners.
             glyph = [[cov[y][g["x"] + x] >= 0.5 for x in range(cell_w)] for y in range(h)]
             closed = grow(grow(glyph, cell_w, h, True), cell_w, h, False)
-            lit = scaled(lambda x, y: closed[min(h - 1, int(y))][min(cell_w - 1, int(x))])
-            fill = [[lit[ty][tx] * outline[ty][tx] for tx in range(tw)] for ty in range(th)]
+            votes = [[0, 0] for _ in range(count)]
+            for y in range(h):
+                for x in range(41):
+                    r = region(x + 0.5, y + 0.5)
+                    if r >= 0:
+                        votes[r][int(closed[y][x])] += 1
+            lit = [on > off for off, on in votes]
+            # In the original bitmap the tiny lower-left area is ambiguous at
+            # this scale; segment 34 must remain unlit for the digit 7.
+            if code == ord("7"):
+                lit[region(2.55 * 41 / 76, 135.1 * 80 / 145)] = False
         for ty in range(th):
             for tx in range(tw):
-                out[ty][ox + tx] = 0.0 if (tx, ty) in lines else fill[ty][tx]
+                x, y = (tx + 0.5) / sx, (ty + 0.5) / sy
+                r = region(x, y) if x < 41 else -1
+                if (tx, ty) in lines or r < 0:
+                    value = 0.0
+                elif g["x"] == ref["x"]:
+                    value = float((tx + ty) % 2 == 0)
+                else:
+                    value = float(lit[r])
+                out[ty][ox + tx] = value
 
 
 def level(c, antialias):
