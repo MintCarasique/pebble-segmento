@@ -30,7 +30,8 @@ module.exports = [
   },
   {
     type: 'text',
-    defaultValue: 'Based on <a href="https://github.com/ludw/Segment34mk3">Segment34 Mk3</a> by Ludvig Wadenstein.'
+    defaultValue: 'Based on <a href="https://github.com/ludw/Segment34mk3">Segment34 Mk3</a> by Ludvig Wadenstein. ' +
+      'If you like it, consider <a href="https://ko-fi.com/M4M51A1RGV">supporting the original author</a>.'
   },
   {
     type: 'section',

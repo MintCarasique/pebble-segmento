@@ -56,6 +56,7 @@ Then open http://localhost:8734 for theme, clock font, battery and status icon c
 
 Based on [Segment34 Mk3](https://github.com/ludw/Segment34mk3) by
 [Ludvig Wadenstein](https://github.com/ludw). The design, color themes, moon phase calculation and
-the bitmap fonts in `mockup/fonts` come from that project and are used under its MIT license
-(`mockup/fonts/LICENSE-Segment34mk3`). If you like the watchface, consider
+the bitmap fonts (the originals in `mockup/fonts`, converted for Pebble in `resources/fonts`)
+come from that project and are used under its MIT license, kept next to them in both folders
+(`LICENSE-Segment34mk3`). If you like the watchface, consider
 [supporting the original author](https://ko-fi.com/M4M51A1RGV).
