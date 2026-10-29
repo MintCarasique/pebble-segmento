@@ -4,8 +4,8 @@ A Pebble port of [Segment34 Mk3](https://github.com/ludw/Segment34mk3), the 34-s
 watchface by [Ludvig Wadenstein (ludw)](https://github.com/ludw), for Pebble Time 2 (emery) and
 Pebble Round 2 (gabbro).
 
-The watchface itself is not written yet. So far there is a layout mockup that draws both screens
-with the original bitmap fonts and the Pebble 64-color palette.
+The face draws the original bitmap fonts straight into the framebuffer, blending glyph edges in
+the Pebble 64-color palette the way the original does on Garmin's 64-color MIP screens.
 
 ## Layout
 
@@ -23,13 +23,34 @@ with the original bitmap fonts and the Pebble 64-color palette.
 Only data that Pebble actually provides is shown: no stress, body battery, recovery time, VO2 max
 or notification count, and no heart rate on Round 2.
 
+Settings page: color theme, clock font (34, 17 or 7 segments, 17 rounded, dots), unlit
+segments, 12/24-hour time, the data fields, step and active-minute goals, units, hemisphere for
+the moon, and weather from Open-Meteo for the current location or a fixed city.
+
+## Build
+
+```bash
+pebble build
+pebble install --emulator gabbro
+pebble install --emulator emery
+```
+
+`SEGMINT_DEMO=1 pebble build` builds the face with the mockup's sample data (20:42 on Thursday,
+29 October 2026, light snow, 12,434 steps) for screenshots; see `src/c/live.c`.
+
+The fonts in `resources/fonts` are generated from the originals in `mockup/fonts`:
+
+```bash
+uv run --with pillow python3 tools/gen_fonts.py
+```
+
 ## Mockup
 
 ```bash
 python3 -m http.server 8734 --directory mockup
 ```
 
-Then open http://localhost:8734 for theme, battery and status icon controls.
+Then open http://localhost:8734 for theme, clock font, battery and status icon controls.
 
 ## Credits
 
