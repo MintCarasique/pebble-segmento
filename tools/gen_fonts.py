@@ -213,6 +213,8 @@ def decimate_font(font, w, h, cov, scale):
         redraw_segments(font, w, h, cov, scale, out, new_x)
     if font.get("straighten_17"):
         straighten_17_segments(font, out, new_x)
+    if font.get("redraw_dots"):
+        redraw_dots(font, cov, out, new_x)
 
     r = lambda n: js_round(n * scale)
     font["lh"] = r(font["lh"])
@@ -223,6 +225,36 @@ def decimate_font(font, w, h, cov, scale):
     return out_w, target_h, out
 
 
+
+
+def redraw_dots(font, cov, out, new_x):
+    """Build identical 5x5 dots on a 5 by 9 grid for the Time 2 clock."""
+    shape = ((0, 1, 1, 1, 0), (1, 1, 1, 1, 1), (1, 1, 1, 1, 1),
+             (1, 1, 1, 1, 1), (0, 1, 1, 1, 0))
+    for code in [ord("#"), *range(ord("0"), ord("9") + 1)]:
+        g = font["chars"][code]
+        ox = new_x[(g["x"], g["w"])]
+        for y in range(64):
+            for x in range(34):
+                out[y][ox + x] = 0.0
+        for row in range(9):
+            for col in range(5):
+                src_x, src_y = 4 + 8 * col, 7 + 8 * row
+                lit = code == ord("#") or sum(
+                    cov[src_y + dy][g["x"] + src_x + dx] >= 0.5
+                    for dy in range(-2, 3) for dx in range(-2, 3)) >= 13
+                if not lit:
+                    continue
+                cx = 4 + col * 6
+                cy = 7 + row * 6
+                for dy in range(5):
+                    for dx in range(5):
+                        x, y = cx + dx - 2, cy + dy - 2
+                        edge = any(not (0 <= dx + sx < 5 and 0 <= dy + sy < 5)
+                                   or not shape[dy + sy][dx + sx]
+                                   for sx, sy in ((-1, 0), (1, 0), (0, -1), (0, 1)))
+                        if shape[dy][dx] and (code != ord("#") or edge or (dx + dy) % 2 == 0):
+                            out[y][ox + x] = 1.0
 
 def straighten_17_segments(font, out, new_x):
     """Replace recognizable half-cells with straight pixel diagonals."""
@@ -539,6 +571,7 @@ def level(c, antialias):
 def convert(source, antialias, scale):
     font = parse_fnt(os.path.join(SOURCE, source + ".fnt"))
     w, h, cov = coverage(Image.open(os.path.join(SOURCE, font["file"])))
+    font["redraw_dots"] = source == "segments80_4"
     font["straighten_17"] = source == "segments80_2"
     font["redraw"] = source == "segments80"  # the 34-segment font, see redraw_segments()
     if scale != 1:
