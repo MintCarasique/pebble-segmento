@@ -25,6 +25,7 @@
   <label><input type="checkbox" id="bt"> нет связи с телефоном</label>
   <label><input type="checkbox" id="alarm" checked> будильник</label>
   <label><input type="checkbox" id="dnd" checked> Quiet Time</label>
+  <label>Шрифт часов <select id="clockFont"></select></label>
   <label>Масштаб <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 </div>
 <div class="screens">
@@ -215,8 +216,8 @@ function drawRound(F, T, st) {
   fb.text(F.small, v.wx2, centerX, yn1, 'C', T[C.dataVal]);
 
   // Clock
-  fb.text(F.clock, '#####', baseX, baseY, 'C', T[C.clockBg], true);
-  fb.text(F.clock, `${v.hh}:${v.mm}`, baseX, baseY, 'C', T[C.clock], true);
+  fb.text(st.clock.big, st.clock.bg, baseX, baseY, 'C', T[C.clockBg], true);
+  fb.text(st.clock.big, `${v.hh}:${v.mm}`, baseX, baseY, 'C', T[C.clock], true);
 
   // Side bars: left = step goal, right = active minutes goal
   const barBottom = baseY + halfClockHeight + 1;
@@ -269,7 +270,7 @@ function drawRound(F, T, st) {
 function drawRect(F, T, st) {
   const v = sample(), fb = new FB(200, 228, T[C.bg]);
   const cx = 100, barWidth = 3, fieldW = 12;
-  const clockH = F.clockS.lh, halfClockWidth = Math.round(fb.width(F.clockS, '#####') / 2);
+  const clockH = st.clock.small.lh, halfClockWidth = Math.round(fb.width(st.clock.small, '#####') / 2);
 
   // Vertical stack spread over the full height (4px top/bottom margin)
   const edge = 5, L = edge, Rx = 200 - edge;
@@ -300,8 +301,8 @@ function drawRect(F, T, st) {
 
   // Clock: same 5-cell layout as round, with colon
   const clockTop = next(clockH), baseY = clockTop + clockH / 2;
-  fb.text(F.clockS, '#####', cx, baseY, 'C', T[C.clockBg], true);
-  fb.text(F.clockS, `${v.hh}:${v.mm}`, cx, baseY, 'C', T[C.clock], true);
+  fb.text(st.clock.small, st.clock.bg, cx, baseY, 'C', T[C.clockBg], true);
+  fb.text(st.clock.small, `${v.hh}:${v.mm}`, cx, baseY, 'C', T[C.clock], true);
   const barBottom = clockTop + clockH + 1;
   const bar = (x, pct, col) => { const h = Math.round(pct * clockH / 100); fb.rect(x, barBottom - h, barWidth, h, col); };
   bar(cx - halfClockWidth - barWidth - barWidth, v.stepPct, T[C.bar1]);
@@ -336,8 +337,6 @@ function drawRect(F, T, st) {
 
 (async () => {
   const F = {
-    clock:  await loadFont('segments80', true),
-    clockS: await loadFont('segments80', true, 0.8),
     labelS: await loadFont('xsmol', false),
     bottomS: await loadFont('led_small_lines_fixed', false),
     tiny:   await loadFont('storre', false),
@@ -347,11 +346,18 @@ function drawRect(F, T, st) {
     icons:  await loadFont('icons', true),
     moon:   await loadFont('moon', true),
   };
+  // Clock fonts in the original's settings order (clockFont 0..4); 7-segment leaves the colon cell unlit
+  const CLOCKS = [['34 segments', 'segments80'], ['17 segments', 'segments80_2'], ['7 segments', 'segments80_3'],
+                  ['Dots', 'segments80_4'], ['17 segments rounded', 'segments80_2r']];
+  const clocks = [];
+  for (const [n, file] of CLOCKS) clocks.push({ name: n, big: await loadFont(file, true), small: await loadFont(file, true, 0.8),
+                                               bg: file === 'segments80_3' ? '## ##' : '#####' });
   const $ = id => document.getElementById(id);
+  clocks.forEach((c, i) => $('clockFont').add(new Option(c.name, i)));
   THEMES.forEach(([n], i) => $('theme').add(new Option(n, i, false, i === 8)));
   function render() {
     const T = THEMES[$('theme').value][1], s = +$('scale').value;
-    const st = { batt: +$('batt').value, bt: $('bt').checked, alarm: $('alarm').checked, dnd: $('dnd').checked };
+    const st = { batt: +$('batt').value, bt: $('bt').checked, alarm: $('alarm').checked, dnd: $('dnd').checked, clock: clocks[$('clockFont').value] };
     $('battOut').textContent = st.batt + '%';
     drawRound(F, T, st).blit($('cRound'), true);
     drawRect(F, T, st).blit($('cRect'), false);
