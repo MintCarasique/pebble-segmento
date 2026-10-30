@@ -1,4 +1,4 @@
-"""Converts the original Segment34 Mk3 bitmap fonts into Segmint's raw font resources.
+"""Converts the original Segment34 Mk3 bitmap fonts into Segmento's raw font resources.
 
 Reads the BMFont files (.fnt + .png) in mockup/fonts and writes resources/fonts/<name>.bin, one
 per font and size the watch uses. The clock fonts are written twice: at their own 80px for
@@ -220,7 +220,11 @@ def decimate_font(font, w, h, cov, scale):
     font["lh"] = r(font["lh"])
     for g in font["chars"].values():
         key = (g["x"], g["w"])
-        g.update(x=new_x.get(key, 0), y=0, w=len(cells[key]) if key in cells else 0, h=target_h if key in cells else 0,
+        # AM and PM share one atlas cell, but each occupies only half its rows.
+        # Preserve that source slice instead of making every glyph full-height.
+        y0 = sum(row < g["y"] for row in rows)
+        y1 = sum(row < g["y"] + g["h"] for row in rows)
+        g.update(x=new_x.get(key, 0), y=y0, w=len(cells[key]) if key in cells else 0, h=y1 - y0 if key in cells else 0,
                  xo=r(g["xo"]), yo=r(g["yo"]), xa=r(g["xa"]))
     return out_w, target_h, out
 
@@ -517,6 +521,8 @@ def redraw_segments(font, w, h, cov, scale, out, new_x):
             phases[r] = 0
 
     for code, g in font["chars"].items():
+        if code != ord("#") and not ord("0") <= code <= ord("9"):
+            continue  # AM/PM share a cell but are not 34-segment digits.
         key = (g["x"], g["w"])
         if g["w"] != cell_w or key not in new_x:
             continue

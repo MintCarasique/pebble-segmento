@@ -1,4 +1,4 @@
-# Segmint
+# Segmento
 
 A Pebble port of [Segment34 Mk3](https://github.com/ludw/Segment34mk3), the 34-segment Garmin
 watchface by [Ludvig Wadenstein (ludw)](https://github.com/ludw), for Pebble Time 2 (emery) and
@@ -35,8 +35,18 @@ pebble install --emulator gabbro
 pebble install --emulator emery
 ```
 
-`SEGMINT_DEMO=1 pebble build` builds the face with the mockup's sample data (20:42 on Thursday,
+`SEGMENTO_DEMO=1 pebble build` builds the face with the mockup's sample data (20:42 on Thursday,
 29 October 2026, light snow, 12,434 steps) for screenshots; see `src/c/live.c`.
+
+Store screenshots and artwork can be regenerated with:
+
+```bash
+python3 tools/store_screenshots.py
+uv run --with pillow python tools/gen_store_art.py
+```
+
+The screenshot script uses isolated demo builds and the Pebble emulators. The artwork script
+uses the macOS Arial fonts and the Time 2 screenshot to create the banner and icons in `store/`.
 
 The fonts in `resources/fonts` are generated from the originals in `mockup/fonts`:
 

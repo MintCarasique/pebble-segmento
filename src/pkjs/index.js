@@ -5,6 +5,7 @@ var Clay = require('@rebble/clay');
 var clayConfig = require('./config');
 var messageKeys = require('message_keys');
 var clay = null;
+var weatherRequestId = 0;
 
 // Where the weather comes from only matters here
 var PHONE_ONLY_SETTINGS = ['LOCATION_MODE', 'CITY_NAME'];
@@ -78,11 +79,12 @@ function minutesOfDay(isoTime) {
 
 function sendWeather(weather) {
   var hourly = weather.hourly || {};
+  var probability = (hourly.precipitation_probability || [])[0];
   var message = {
     TEMP: Math.round(weather.current.temperature_2m * 10),      // tenths of °C
     WIND: Math.round(weather.current.wind_speed_10m * 10),      // tenths of m/s
     WIND_DIR: Math.round(weather.current.wind_direction_10m),   // where it comes from
-    PRECIP: Math.round((hourly.precipitation_probability || [0])[0] || 0),
+    PRECIP: typeof probability === 'number' && isFinite(probability) ? Math.round(probability) : -1,
     CODE: weather.current.weather_code,
     SUNRISE: minutesOfDay(weather.daily.sunrise[0]),
     SUNSET: minutesOfDay(weather.daily.sunset[0])
@@ -94,42 +96,52 @@ function sendWeather(weather) {
   });
 }
 
-function fetchWeatherAt(lat, lon) {
+function fetchWeatherAt(lat, lon, requestId) {
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
     '&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m' +
     '&hourly=precipitation_probability&forecast_hours=1' +
     '&daily=sunrise,sunset&forecast_days=1&wind_speed_unit=ms&timezone=auto';
-  getJson(url, sendWeather, function(e) {
+  getJson(url, function(weather) {
+    if (requestId === weatherRequestId) {
+      sendWeather(weather);
+    }
+  }, function(e) {
     console.log('Weather fetch failed: ' + e.message);
   });
 }
 
-function fetchWeatherForCity(name) {
+function fetchWeatherForCity(name, requestId) {
   var url = 'https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(name);
   getJson(url, function(result) {
+    if (requestId !== weatherRequestId) {
+      return;
+    }
     var place = result.results && result.results[0];
     if (!place) {
       console.log('City not found: ' + name);
       return;
     }
-    fetchWeatherAt(place.latitude.toFixed(3), place.longitude.toFixed(3));
+    fetchWeatherAt(place.latitude.toFixed(3), place.longitude.toFixed(3), requestId);
   }, function(e) {
     console.log('City search failed: ' + e.message);
   });
 }
 
 function fetchWeather() {
+  var requestId = ++weatherRequestId;
   var settings = getSettings();
   if (settings.WEATHER_ENABLED === false) {
     return;
   }
   var city = (settings.CITY_NAME || '').trim();
   if (settings.LOCATION_MODE === 'manual' && city) {
-    fetchWeatherForCity(city);
+    fetchWeatherForCity(city, requestId);
     return;
   }
   navigator.geolocation.getCurrentPosition(function(pos) {
-    fetchWeatherAt(pos.coords.latitude.toFixed(3), pos.coords.longitude.toFixed(3));
+    if (requestId === weatherRequestId) {
+      fetchWeatherAt(pos.coords.latitude.toFixed(3), pos.coords.longitude.toFixed(3), requestId);
+    }
   }, function(e) {
     console.log('Location failed: ' + e.message);
   }, { timeout: 15000, maximumAge: 10 * 60 * 1000 });
@@ -156,6 +168,8 @@ Pebble.addEventListener('webviewclosed', function(e) {
     return;
   }
   var settings = clay.getSettings(e.response);
+  // Invalidate in-flight weather immediately, including when it was just turned off.
+  weatherRequestId++;
   PHONE_ONLY_SETTINGS.forEach(function(name) {
     delete settings[messageKeys[name]];
   });

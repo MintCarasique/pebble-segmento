@@ -21,7 +21,7 @@ static int display_hour(int hour) {
 // The original's moonPhaseIndex(): days since a known new moon in eighths of the synodic month
 // (29.53059 days), from the UTC date; 8 is its May 4th easter egg
 static char moon_phase(const struct tm *shown) {
-#if defined(SEGMINT_DEMO)
+#if defined(SEGMENTO_DEMO)
   const struct tm *utc = shown;  // the demo date, not today
 #else
   const time_t now = time(NULL);
@@ -70,14 +70,32 @@ static void format_tenths(char *buf, size_t size, int tenths, int width) {
   }
 }
 
+// Find local midnight six calendar dates ago, including days with DST changes.
+static time_t week_start(time_t today) {
+  const time_t probe = today - 6 * SECONDS_PER_DAY + 12 * SECONDS_PER_HOUR;
+  const struct tm target = *localtime(&probe);
+  time_t lo = probe - 18 * SECONDS_PER_HOUR, hi = probe;
+  while (lo < hi) {
+    const time_t mid = lo + (hi - lo) / 2;
+    const struct tm *date = localtime(&mid);
+    if (date->tm_year < target.tm_year ||
+        (date->tm_year == target.tm_year && date->tm_yday < target.tm_yday)) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
 // value is left empty when Pebble Health has nothing for it
-static void format_field(FieldType type, int width, FieldText *out) {
+static void format_field(FieldType type, int width, int sleep_seconds, FieldText *out) {
   out->label[0] = out->value[0] = '\0';
   const time_t today = time_start_of_today();
   switch (type) {
     case FIELD_STEPS: {
       strcpy(out->label, "STEPS");
-      if (!health_available(HealthMetricStepCount)) {
+      if (!health_available_since(HealthMetricStepCount, today)) {
         return;
       }
       const int steps = health_sum_since(HealthMetricStepCount, today);
@@ -91,7 +109,7 @@ static void format_field(FieldType type, int width, FieldText *out) {
     case FIELD_DISTANCE: {
       const bool miles = use_miles();
       strcpy(out->label, miles ? "D MI:" : "D KM:");
-      if (health_available(HealthMetricWalkedDistanceMeters)) {
+      if (health_available_since(HealthMetricWalkedDistanceMeters, today)) {
         const int meters = health_sum_since(HealthMetricWalkedDistanceMeters, today);
         format_tenths(out->value, sizeof(out->value), miles ? meters * 10 / 1609 : meters / 100, width);
       }
@@ -101,18 +119,19 @@ static void format_field(FieldType type, int width, FieldText *out) {
     case FIELD_ACTIVE_MIN_WEEK: {
       const bool week = type == FIELD_ACTIVE_MIN_WEEK;
       strcpy(out->label, week ? "W MIN:" : "D MIN:");
-      if (health_available(HealthMetricActiveSeconds)) {
-        const time_t start = week ? today - 6 * SECONDS_PER_DAY : today;
+      const time_t start = week ? week_start(today) : today;
+      if (health_available_since(HealthMetricActiveSeconds, start)) {
         snprintf(out->value, sizeof(out->value), "%d", health_sum_since(HealthMetricActiveSeconds, start) / 60);
       }
       return;
     }
-    case FIELD_SLEEP:
+    case FIELD_SLEEP: {
       strcpy(out->label, "SLEEP:");
-      if (health_available(HealthMetricSleepSeconds)) {
-        format_tenths(out->value, sizeof(out->value), health_sum_since(HealthMetricSleepSeconds, today) / 360, width);
+      if (sleep_seconds >= 0) {
+        format_tenths(out->value, sizeof(out->value), sleep_seconds / 360, width);
       }
       return;
+    }
     case FIELD_HEART_RATE:
       strcpy(out->label, "HR");
       if (health_available(HealthMetricHeartRateBPM)) {
@@ -124,7 +143,8 @@ static void format_field(FieldType type, int width, FieldText *out) {
       return;
     case FIELD_CALORIES:
       strcpy(out->label, "CAL:");
-      if (health_available(HealthMetricActiveKCalories)) {
+      if (health_available_since(HealthMetricActiveKCalories, today) &&
+          health_available_since(HealthMetricRestingKCalories, today)) {
         const int kcal = health_sum_since(HealthMetricActiveKCalories, today) +
                          health_sum_since(HealthMetricRestingKCalories, today);
         if (width >= 4 || kcal < 1000) {
@@ -144,20 +164,28 @@ static int8_t goal_percent(int value, int goal) {
 }
 
 void values_update_health(void) {
+  bool needs_sleep = g_settings.bottom_field == FIELD_SLEEP;
   for (int i = 0; i < FIELD_COUNT; i++) {
-    format_field(g_settings.fields[i], 3, &g_values.fields[i]);
+    needs_sleep |= g_settings.fields[i] == FIELD_SLEEP;
+  }
+  int sleep_seconds = -1;
+  if (needs_sleep && !health_last_sleep_seconds(&sleep_seconds)) {
+    sleep_seconds = -1;
+  }
+  for (int i = 0; i < FIELD_COUNT; i++) {
+    format_field(g_settings.fields[i], 3, sleep_seconds, &g_values.fields[i]);
   }
   FieldText bottom;
-  format_field(g_settings.bottom_field, 5, &bottom);
+  format_field(g_settings.bottom_field, 5, sleep_seconds, &bottom);
   strcpy(g_values.bottom, bottom.value);
 
   g_values.bar_left = g_values.bar_right = -1;
   if (!g_settings.hide_goal_bars) {
     const time_t today = time_start_of_today();
-    if (health_available(HealthMetricStepCount)) {
+    if (health_available_since(HealthMetricStepCount, today)) {
       g_values.bar_left = goal_percent(health_sum_since(HealthMetricStepCount, today), g_settings.step_goal);
     }
-    if (health_available(HealthMetricActiveSeconds)) {
+    if (health_available_since(HealthMetricActiveSeconds, today)) {
       g_values.bar_right = goal_percent(health_sum_since(HealthMetricActiveSeconds, today) / 60, g_settings.active_goal);
     }
   }

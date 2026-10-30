@@ -18,7 +18,7 @@ Settings g_settings = {
 };
 
 void settings_load(void) {
-#if !defined(SEGMINT_DEMO)  // screenshots always use the defaults
+#if !defined(SEGMENTO_DEMO)  // screenshots always use the defaults
   // Settings saved by an older version are shorter; fields they lack keep their defaults
   const int size = persist_get_size(SETTINGS_PERSIST_KEY);
   if (size > 0 && size <= (int)sizeof(g_settings)) {

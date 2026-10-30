@@ -9,7 +9,7 @@ typedef enum {
   FIELD_DISTANCE,
   FIELD_ACTIVE_MIN,       // today
   FIELD_ACTIVE_MIN_WEEK,  // the last 7 days
-  FIELD_SLEEP,            // hours last night
+  FIELD_SLEEP,            // hours in the most recent completed sleep activity
   FIELD_HEART_RATE,       // Time 2 only, Round 2 has no sensor
   FIELD_CALORIES,         // active and resting, today
 } FieldType;

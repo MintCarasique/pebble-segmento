@@ -34,8 +34,8 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   update_time(tick_time);
   values_update_weather();
   values_update_status();
-  if (units_changed & DAY_UNIT) {
-    values_update_health();  // today's sums start over
+  if (units_changed & (HOUR_UNIT | DAY_UNIT)) {
+    values_update_health();  // expire old sleep data and reset today's sums
   }
   weather_maybe_request();
   redraw();
@@ -48,6 +48,9 @@ static void battery_handler(BatteryChargeState charge) {
 
 static void connection_handler(bool connected) {
   values_update_status();
+  if (connected) {
+    weather_connection_restored();
+  }
   redraw();
 }
 
@@ -110,7 +113,7 @@ static void init(void) {
   // The phone fetches weather on its own when the face starts
   weather_mark_requested();
   app_message_register_inbox_received(inbox_received_handler);
-#if !defined(SEGMINT_DEMO)  // screenshots get no live weather or settings
+#if !defined(SEGMENTO_DEMO)  // screenshots get no live weather or settings
   app_message_open(256, 64);
 #endif
 }

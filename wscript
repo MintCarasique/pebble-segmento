@@ -33,9 +33,9 @@ def build(ctx):
     for platform in ctx.env.TARGET_PLATFORMS:
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
-        if os.environ.get('SEGMINT_DEMO'):
+        if os.environ.get('SEGMENTO_DEMO'):
             # Screenshot builds with the mockup's sample data, see src/c/live.c
-            ctx.env.append_value('DEFINES', ['SEGMINT_DEMO'])
+            ctx.env.append_value('DEFINES', ['SEGMENTO_DEMO'])
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=app_elf, bin_type='app')
 

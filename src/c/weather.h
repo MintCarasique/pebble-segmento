@@ -7,6 +7,7 @@ void weather_load(void);
 bool weather_receive(DictionaryIterator *iter);
 bool weather_is_fresh(void);  // shown at all: turned on and recent enough
 void weather_maybe_request(void);
+void weather_connection_restored(void);
 void weather_mark_requested(void);  // the phone is fetching already, don't ask for a while
 
 // The two lines above the clock, in the original's default formats: "t w p" (temperature,

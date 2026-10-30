@@ -1,0 +1,7 @@
+First release of Segmento for Pebble Time 2 and Pebble Round 2.
+
+• A Pebble port of Segment34 Mk3 by Ludvig Wadenstein
+• Five clock styles and 24 color themes
+• Open-Meteo weather, sunrise, sunset and moon phase
+• Configurable health fields, daily goal bars and units
+• Bluetooth, alarm, Quiet Time and battery indicators

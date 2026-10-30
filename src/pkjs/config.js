@@ -13,7 +13,7 @@ var FIELDS = [
   { label: 'Steps today', value: 'steps' },
   { label: 'Active minutes today', value: 'active' },
   { label: 'Active minutes, last 7 days', value: 'active_week' },
-  { label: 'Sleep last night (hours)', value: 'sleep' },
+  { label: 'Last sleep (hours)', value: 'sleep' },
   { label: 'Heart rate (Pebble Time 2 only)', value: 'heart' },
   { label: 'Calories today', value: 'calories' },
   { label: 'Nothing', value: 'none' }
@@ -26,7 +26,7 @@ function field(messageKey, label, defaultValue) {
 module.exports = [
   {
     type: 'heading',
-    defaultValue: 'Segmint'
+    defaultValue: 'Segmento'
   },
   {
     type: 'text',

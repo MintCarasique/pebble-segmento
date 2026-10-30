@@ -17,7 +17,7 @@ static Weather s_weather = { .sunrise = -1, .sunset = -1 };
 static time_t s_weather_requested;
 
 void weather_load(void) {
-#if defined(SEGMINT_DEMO)
+#if defined(SEGMENTO_DEMO)
   // The mockup's sample: -3°C, 12 m/s from the north-east, 65%, slight snow
   s_weather = (Weather) {
     .temp = -30, .wind = 120, .wind_dir = 45, .precip = 65, .code = 71,
@@ -112,8 +112,13 @@ void weather_format_lines(char *line1, size_t size1, char *line2, size_t size2) 
   if (s_weather.wind_dir >= 0) {
     bearing[0] = 'a' + ((s_weather.wind_dir + 180) * 2 + 45) / 90 % 8;
   }
-  snprintf(line1, size1, "%d%c %s%d %d%%", temperature(), g_settings.fahrenheit ? 'F' : 'C',
-           bearing, wind_speed(), s_weather.precip);
+  if (s_weather.precip >= 0) {
+    snprintf(line1, size1, "%d%c %s%d %d%%", temperature(), g_settings.fahrenheit ? 'F' : 'C',
+             bearing, wind_speed(), s_weather.precip);
+  } else {
+    snprintf(line1, size1, "%d%c %s%d", temperature(), g_settings.fahrenheit ? 'F' : 'C',
+             bearing, wind_speed());
+  }
   snprintf(line2, size2, "%s", condition(s_weather.code));
 }
 
@@ -123,16 +128,23 @@ static void request_weather(void) {
     return;
   }
   dict_write_uint8(out, MESSAGE_KEY_REQUEST_WEATHER, 1);
-  app_message_outbox_send();
-  s_weather_requested = time(NULL);
+  if (app_message_outbox_send() == APP_MSG_OK) {
+    s_weather_requested = time(NULL);
+  }
 }
 
+#define WEATHER_RETRY_S (5 * 60)
 void weather_maybe_request(void) {
   const time_t now = time(NULL);
   if (g_settings.weather_enabled && now - s_weather.updated >= weather_refresh_s() &&
-      now - s_weather_requested >= weather_refresh_s()) {
+      now - s_weather_requested >= WEATHER_RETRY_S) {
     request_weather();
   }
+}
+
+void weather_connection_restored(void) {
+  s_weather_requested = 0;
+  weather_maybe_request();
 }
 
 static int16_t find_int(DictionaryIterator *iter, uint32_t key, int16_t fallback) {
@@ -150,7 +162,7 @@ bool weather_receive(DictionaryIterator *iter) {
   s_weather.code = tuple_int(code);
   s_weather.wind = find_int(iter, MESSAGE_KEY_WIND, 0);
   s_weather.wind_dir = find_int(iter, MESSAGE_KEY_WIND_DIR, -1);
-  s_weather.precip = find_int(iter, MESSAGE_KEY_PRECIP, 0);
+  s_weather.precip = find_int(iter, MESSAGE_KEY_PRECIP, -1);
   s_weather.sunrise = find_int(iter, MESSAGE_KEY_SUNRISE, -1);
   s_weather.sunset = find_int(iter, MESSAGE_KEY_SUNSET, -1);
   s_weather.updated = time(NULL);

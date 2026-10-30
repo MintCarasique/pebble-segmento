@@ -1,0 +1,5 @@
+• Show the most recent completed sleep activity, including sleep across midnight.
+• Improve weather recovery after disconnection and ignore outdated location requests.
+• Hide precipitation probability when it is unavailable.
+• Check health data for the correct time period and improve seven-day totals around daylight saving changes.
+• Fix AM/PM indicators in 12-hour mode on Pebble Time 2.
