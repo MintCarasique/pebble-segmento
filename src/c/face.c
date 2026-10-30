@@ -84,7 +84,7 @@ static void draw_field(const FieldText *field, int x, int label_y, int value_y, 
     cells[digits] = '\0';
     canvas_text(value_font, cells, x - half + 3, value_y, ALIGN_LEFT, false, color(COLOR_FIELD_BG));
   }
-  canvas_text(value_font, field->value, x + half - 1 + 3, value_y, ALIGN_RIGHT, false, color(COLOR_DATA));
+  canvas_text(value_font, field->value, x + half + 3, value_y, ALIGN_RIGHT, false, color(COLOR_DATA));
 }
 
 static void draw_clock(int x, int y) {
@@ -144,7 +144,7 @@ static void draw_layout(void) {
   if (!g_settings.hide_unlit) {
     canvas_text(&s_field, "#####", center_x - half5 + 3, bottom_y, ALIGN_LEFT, false, color(COLOR_FIELD_BG));
   }
-  canvas_text(&s_field, g_values.bottom, center_x + half5 - 1 + 3, bottom_y, ALIGN_RIGHT, false, color(COLOR_DATA));
+  canvas_text(&s_field, g_values.bottom, center_x + half5 + 3, bottom_y, ALIGN_RIGHT, false, color(COLOR_DATA));
   const int icon_y = bottom_y + large_h / 2 + 3;
   canvas_text(&s_icons, "A", center_x - half5 - margin_x / 2, icon_y, ALIGN_RIGHT, true, icon_color(g_values.alarm));
   const int right_x = center_x + half5 + margin_x / 2 - 2;
@@ -215,7 +215,7 @@ static void draw_layout(void) {
   if (!g_settings.hide_unlit) {
     canvas_text(&s_field, "#####", cx - half5 + 3, steps_y, ALIGN_LEFT, false, color(COLOR_FIELD_BG));
   }
-  canvas_text(&s_field, g_values.bottom, cx + half5 - 1 + 3, steps_y, ALIGN_RIGHT, false, color(COLOR_DATA));
+  canvas_text(&s_field, g_values.bottom, cx + half5 + 3, steps_y, ALIGN_RIGHT, false, color(COLOR_DATA));
   const GPoint battery = canvas_icon(&s_icons, 'B', inset, bottom_c, ALIGN_LEFT, GColorDarkGray);
   draw_battery_level(battery.x + 3, battery.y + 3);
   canvas_icon(&s_icons, 'A', 199 - inset, bottom_c, ALIGN_RIGHT, icon_color(g_values.alarm));
