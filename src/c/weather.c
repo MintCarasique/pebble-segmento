@@ -107,13 +107,14 @@ void weather_format_lines(char *line1, size_t size1, char *line2, size_t size2) 
   if (!weather_is_fresh()) {
     return;
   }
-  // The small LED font has arrows at 'a'..'h', pointing where the wind blows
+  // The small LED font has arrows at 'a'..'h', pointing where the wind blows, and a rain cloud at
+  // '*' (added in tools/gen_fonts.py)
   char bearing[2] = "";
   if (s_weather.wind_dir >= 0) {
     bearing[0] = 'a' + ((s_weather.wind_dir + 180) * 2 + 45) / 90 % 8;
   }
   if (s_weather.precip >= 0) {
-    snprintf(line1, size1, "%d%c %s%d %d%%", temperature(), g_settings.fahrenheit ? 'F' : 'C',
+    snprintf(line1, size1, "%d%c %s%d *%d%%", temperature(), g_settings.fahrenheit ? 'F' : 'C',
              bearing, wind_speed(), s_weather.precip);
   } else {
     snprintf(line1, size1, "%d%c %s%d", temperature(), g_settings.fahrenheit ? 'F' : 'C',

@@ -568,6 +568,37 @@ def redraw_segments(font, w, h, cov, scale, out, new_x):
                         out[ty][ox + tx] = 0.0
 
 
+# Not in the original: a rain cloud in front of the chance of precipitation (a drop would read as
+# humidity), drawn with the same 1px outline and corners as the digits next to it
+RAIN_CLOUD_CHAR = "*"
+RAIN_CLOUD = [
+    "...###...",
+    "..#...#..",
+    ".#.....##",
+    "#.......#",
+    "#.......#",
+    ".#######.",
+    ".........",
+    ".#..#..#.",
+    ".#..#..#.",
+    ".........",
+    "#..#..#..",
+    "#..#..#..",
+    ".........",
+]
+
+
+def add_rain_cloud(font, w, h, cov):
+    """Append the rain cloud to the atlas, one row of glyphs like led_small3.png. Returns the new width."""
+    gw = len(RAIN_CLOUD[0])
+    for y in range(h):
+        cov[y] += [1.0 if y < len(RAIN_CLOUD) and RAIN_CLOUD[y][x] == "#" else 0.0 for x in range(gw)]
+    digit = font["chars"][ord("0")]
+    font["chars"][ord(RAIN_CLOUD_CHAR)] = {"x": w, "y": 0, "w": gw, "h": len(RAIN_CLOUD),
+                                          "xo": 0, "yo": 0, "xa": digit["xa"]}
+    return w + gw
+
+
 def level(c, antialias):
     if not antialias:
         return 3 if c >= 0.5 else 0
@@ -577,6 +608,8 @@ def level(c, antialias):
 def convert(source, antialias, scale):
     font = parse_fnt(os.path.join(SOURCE, source + ".fnt"))
     w, h, cov = coverage(Image.open(os.path.join(SOURCE, font["file"])))
+    if source == "led_small_lines":
+        w = add_rain_cloud(font, w, h, cov)
     font["redraw_dots"] = source == "segments80_4"
     font["straighten_17"] = source == "segments80_2"
     font["redraw"] = source == "segments80"  # the 34-segment font, see redraw_segments()
