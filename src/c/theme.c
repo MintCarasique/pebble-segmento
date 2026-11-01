@@ -31,7 +31,18 @@ static const uint32_t THEMES[THEME_COUNT][THEME_COLOR_COUNT] = {
 // Rounds each channel to the nearest of the screen's four levels (a few dim colors in the
 // table, like 0xa98753, aren't on the palette)
 GColor theme_color(uint8_t theme, ThemeColor color) {
+#if defined(PBL_BW)
+  // Black and white screens: the theme only says which of the two the background is. Unlit
+  // segments and inactive icons can't be dimmed legibly in one bit, so they take the background's
+  // color and don't show.
+  const bool light = THEMES[theme < THEME_COUNT ? theme : THEME_DEFAULT][COLOR_BG] != 0;
+  if (color == COLOR_BG || color == COLOR_CLOCK_BG || color == COLOR_FIELD_BG) {
+    return light ? GColorWhite : GColorBlack;
+  }
+  return light ? GColorBlack : GColorWhite;
+#else
   const uint32_t hex = THEMES[theme < THEME_COUNT ? theme : THEME_DEFAULT][color];
   const uint8_t r = ((hex >> 16 & 0xFF) + 42) / 85, g = ((hex >> 8 & 0xFF) + 42) / 85, b = ((hex & 0xFF) + 42) / 85;
   return (GColor) { .argb = 0xC0 | r << 4 | g << 2 | b };
+#endif
 }

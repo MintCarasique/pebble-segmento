@@ -17,7 +17,7 @@ VARIANTS = {
     'dots': (2, 'CLOCK_DOTS'),
 }
 DEVICES = {'pebble-time-2': 'emery', 'pebble-round-2': 'gabbro', 'pebble-time': 'basalt',
-           'pebble-time-round': 'chalk'}
+           'pebble-time-round': 'chalk', 'pebble-2': 'diorite', 'pebble-2-duo': 'flint'}
 
 
 def run(args, cwd=ROOT, env=None, timeout=180):

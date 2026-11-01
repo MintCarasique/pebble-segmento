@@ -14,7 +14,7 @@ var FIELDS = [
   { label: 'Active minutes today', value: 'active' },
   { label: 'Active minutes, last 7 days', value: 'active_week' },
   { label: 'Last sleep (hours)', value: 'sleep' },
-  { label: 'Heart rate (Pebble Time 2 only)', value: 'heart' },
+  { label: 'Heart rate (watches with a sensor)', value: 'heart' },
   { label: 'Calories today', value: 'calories' },
   { label: 'Nothing', value: 'none' }
 ];
@@ -42,7 +42,19 @@ module.exports = [
         messageKey: 'THEME',
         label: 'Color theme',
         defaultValue: '8',
+        capabilities: ['COLOR'],
         options: THEMES.map(function(name, i) { return { label: name, value: String(i) }; })
+      },
+      {
+        type: 'select',
+        messageKey: 'THEME',
+        label: 'Theme',
+        defaultValue: '12',
+        capabilities: ['BW'],
+        options: [
+          { label: 'White on black', value: '12' },
+          { label: 'Black on white', value: '13' }
+        ]
       },
       {
         type: 'select',
@@ -80,7 +92,7 @@ module.exports = [
     type: 'section',
     items: [
       { type: 'heading', defaultValue: 'Data fields' },
-      // The defaults differ per watch (only Time 2 has a heart rate sensor), so the watch keeps its
+      // The defaults differ per watch (few have a heart rate sensor), so the watch keeps its
       // own until a field is changed here
       field('FIELD_1', 'Left field', 'distance'),
       field('FIELD_2', 'Second field', 'heart'),

@@ -8,9 +8,9 @@
 #define LOW_BATTERY_PERCENT 15             // the battery level turns red, as in the original
 
 // Characters of the small LED font that fit across the screen: on the first weather line, which
-// runs higher on the round watches, and on the second one and the date. Time and Time Round
+// runs higher on the round watches, and on the second one and the date. The smaller screens
 // have the font shrunk from 12 px a character (a 3 px gap included) to 9 (2 px).
-#if defined(PBL_PLATFORM_BASALT) || defined(PBL_PLATFORM_CHALK)
+#if PBL_DISPLAY_WIDTH < 200
 #define SMALL_ADVANCE 9
 #define SMALL_GAP 2
 #else

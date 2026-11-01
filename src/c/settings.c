@@ -5,7 +5,7 @@
 
 Settings g_settings = {
   .theme = THEME_DEFAULT,
-#if FIELD_COUNT == 3  // and no heart rate sensor
+#if FIELD_COUNT == 3  // and mostly no heart rate sensor
   .fields = { FIELD_DISTANCE, FIELD_SLEEP, FIELD_ACTIVE_MIN_WEEK, FIELD_NONE },
 #else
   .fields = { FIELD_DISTANCE, FIELD_HEART_RATE, FIELD_ACTIVE_MIN_WEEK, FIELD_SLEEP },

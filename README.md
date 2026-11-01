@@ -2,7 +2,8 @@
 
 A Pebble port of [Segment34 Mk3](https://github.com/ludw/Segment34mk3), the 34-segment Garmin
 watchface by [Ludvig Wadenstein (ludw)](https://github.com/ludw), for Pebble Time 2 (emery),
-Pebble Round 2 (gabbro), Pebble Time and Time Steel (basalt) and Pebble Time Round (chalk).
+Pebble Round 2 (gabbro), Pebble Time and Time Steel (basalt), Pebble Time Round (chalk), Pebble 2
+SE and HR (diorite) and Pebble 2 Duo (flint).
 
 The face draws the original bitmap fonts straight into the framebuffer, blending glyph edges in
 the Pebble 64-color palette the way the original does on Garmin's 64-color MIP screens.
@@ -17,12 +18,15 @@ the Pebble 64-color palette the way the original does on Garmin's 64-color MIP s
   from the edges of the screen
 - Time Round (180×180) packs the Round 2 rows into the smaller circle with the same fonts and
   icons as Time; sunrise and sunset go without their labels
+- Pebble 2 and 2 Duo (144×168, black and white) use the layout of Time; the 24 themes become white
+  on black and black on white, with no unlit segments and no inactive icons, which one bit can't
+  dim legibly
 - Long condition names get shorter ones where they don't fit ("SHOWERS"), and the first weather
   line drops its spaces
 - Top: sunrise ("RISE:"), moon phase and sunset ("SET:"); two weather lines (temperature,
   wind, chance of precipitation; condition)
 - Clock with unlit segments behind it, side bars for step and active-minute goals
-- Date, then data fields: distance, heart rate (Time 2 only, which has room for a fourth field),
+- Date, then data fields: distance, heart rate (Time 2 and Pebble 2 HR; Time 2 has room for a fourth field),
   weekly active minutes, sleep
 - Bottom: steps and battery level
 - Status icons for Bluetooth, alarm and Quiet Time, drawn unlit when inactive
@@ -43,6 +47,8 @@ pebble install --emulator gabbro
 pebble install --emulator emery
 pebble install --emulator basalt
 pebble install --emulator chalk
+pebble install --emulator diorite
+pebble install --emulator flint
 ```
 
 `SEGMENTO_DEMO=1 pebble build` builds the face with the mockup's sample data (20:42 on Thursday,

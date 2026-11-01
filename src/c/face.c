@@ -57,9 +57,9 @@ static void draw_bar(int x, int bottom, int percent, int full_height, ThemeColor
   canvas_rect(x, bottom - h, 3, h, color(c));
 }
 
-// The battery level fills its icon in columns: 20 of 7 px, or 15 of 5 in the smaller icon of Time
-// and Time Round; x and y are its top left corner
-#if defined(PBL_PLATFORM_BASALT) || defined(PBL_PLATFORM_CHALK)
+// The battery level fills its icon in columns: 20 of 7 px, or 15 of 5 in the smaller icon of the
+// smaller screens; x and y are its top left corner
+#if PBL_DISPLAY_WIDTH < 200
 #define BATTERY_COLUMNS 15
 #define BATTERY_LEVEL_H 5
 #else
@@ -68,7 +68,12 @@ static void draw_bar(int x, int bottom, int percent, int full_height, ThemeColor
 #endif
 static void draw_battery_level(int x, int y) {
   const int lit = (g_values.battery * BATTERY_COLUMNS + 50) / 100;
-  canvas_rect(x, y, lit, BATTERY_LEVEL_H, g_values.battery <= LOW_BATTERY_PERCENT ? GColorRed : color(COLOR_DATA));
+  const GColor low = PBL_IF_COLOR_ELSE(GColorRed, color(COLOR_DATA));
+  canvas_rect(x, y, lit, BATTERY_LEVEL_H, g_values.battery <= LOW_BATTERY_PERCENT ? low : color(COLOR_DATA));
+}
+
+static GColor battery_color(void) {
+  return PBL_IF_COLOR_ELSE(GColorDarkGray, color(COLOR_DATA));
 }
 
 // The original's drawDataField(): label above, unlit "#" cells, the value right-aligned on them
@@ -143,7 +148,7 @@ static void draw_layout(void) {
               icon_color(!g_values.connected));
 
   const int battery_w = canvas_icon_size(&s_icons, 'B').w;
-  const GPoint battery = canvas_icon(&s_icons, 'B', cx - battery_w / 2, 167, ALIGN_LEFT, GColorDarkGray);
+  const GPoint battery = canvas_icon(&s_icons, 'B', cx - battery_w / 2, 167, ALIGN_LEFT, battery_color());
   draw_battery_level(battery.x + 2, battery.y + 4);
 }
 
@@ -204,7 +209,7 @@ static void draw_layout(void) {
   }
 
   const int battery_y = 260 - 20;
-  canvas_text(&s_icons, "B", center_x, battery_y, ALIGN_CENTER, false, GColorDarkGray);
+  canvas_text(&s_icons, "B", center_x, battery_y, ALIGN_CENTER, false, battery_color());
   draw_battery_level(center_x - 11, battery_y + 6);
 }
 
@@ -286,10 +291,10 @@ static void draw_layout(void) {
   }
   canvas_text(&s_field, g_values.bottom, cx + half5 + 3, steps_y, ALIGN_RIGHT, false, color(COLOR_DATA));
   if (corners) {
-    const GPoint battery = corner_icon('B', false, true, GColorDarkGray);
+    const GPoint battery = corner_icon('B', false, true, battery_color());
     draw_battery_level(battery.x + 2, battery.y + 4);
   } else {
-    const GPoint battery = canvas_icon(&s_icons, 'B', inset, bottom_c, ALIGN_LEFT, GColorDarkGray);
+    const GPoint battery = canvas_icon(&s_icons, 'B', inset, bottom_c, ALIGN_LEFT, battery_color());
     draw_battery_level(battery.x + 3, battery.y + 6);
   }
   if (HAS_ALARM && corners) {

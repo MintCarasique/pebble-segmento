@@ -15,6 +15,24 @@ void canvas_end(GContext *ctx) {
   s_fb = NULL;
 }
 
+#if defined(PBL_BW)
+
+// One bit per pixel, leftmost in the lowest bit, and no edges to blend
+static inline void blend(const GBitmapDataRowInfo *row, int x, GColor color, uint8_t coverage) {
+  if (x < row->min_x || x > row->max_x || coverage < 2) {
+    return;
+  }
+  uint8_t *byte = &row->data[x / 8];
+  const uint8_t bit = 1 << (x % 8);
+  if (gcolor_equal(color, GColorWhite)) {
+    *byte |= bit;
+  } else {
+    *byte &= ~bit;
+  }
+}
+
+#else
+
 // coverage: 1..3 of 3; each channel has 4 levels, so the blend is done in those
 static inline void blend(const GBitmapDataRowInfo *row, int x, GColor color, uint8_t coverage) {
   if (x < row->min_x || x > row->max_x) {
@@ -34,6 +52,8 @@ static inline void blend(const GBitmapDataRowInfo *row, int x, GColor color, uin
   *dst = out;
 }
 
+#endif
+
 void canvas_rect(int x, int y, int w, int h, GColor color) {
   for (int row_y = MAX(y, 0); row_y < MIN(y + h, s_height); row_y++) {
     const GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, row_y);
@@ -46,7 +66,11 @@ void canvas_rect(int x, int y, int w, int h, GColor color) {
 void canvas_fill(GColor color) {
   for (int y = 0; y < s_height; y++) {
     const GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+#if defined(PBL_BW)
+    memset(row.data, gcolor_equal(color, GColorWhite) ? 0xFF : 0x00, row.max_x / 8 + 1);
+#else
     memset(row.data + row.min_x, color.argb, row.max_x - row.min_x + 1);
+#endif
   }
 }
 

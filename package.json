@@ -14,7 +14,9 @@
     "targetPlatforms": [
       "basalt",
       "chalk",
+      "diorite",
       "emery",
+      "flint",
       "gabbro"
     ],
     "watchapp": {
@@ -79,7 +81,9 @@
           "file": "fonts/clock_34_tiny.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
@@ -104,7 +108,9 @@
           "file": "fonts/clock_17_tiny.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
@@ -129,7 +135,9 @@
           "file": "fonts/clock_7_tiny.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
@@ -154,7 +162,9 @@
           "file": "fonts/clock_dots_tiny.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
@@ -179,7 +189,9 @@
           "file": "fonts/clock_17r_tiny.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
@@ -197,7 +209,9 @@
           "targetPlatforms": [
             "basalt",
             "chalk",
-            "emery"
+            "diorite",
+            "emery",
+            "flint"
           ]
         },
         {
@@ -215,7 +229,9 @@
           "targetPlatforms": [
             "basalt",
             "chalk",
-            "emery"
+            "diorite",
+            "emery",
+            "flint"
           ]
         },
         {
@@ -233,7 +249,9 @@
           "file": "fonts/led_tiny.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
@@ -258,7 +276,9 @@
           "file": "fonts/led_tiny_fixed.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
@@ -276,7 +296,9 @@
           "file": "fonts/icons_small.bin",
           "targetPlatforms": [
             "basalt",
-            "chalk"
+            "chalk",
+            "diorite",
+            "flint"
           ]
         },
         {
