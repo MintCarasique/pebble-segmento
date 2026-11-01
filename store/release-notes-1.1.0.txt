@@ -1,2 +1,3 @@
 • Add a rain cloud icon in front of the chance of precipitation.
 • Count the whole night of sleep, including nights split into several sessions by waking up.
+• Fix the colon of the 34-segment clock on Pebble Time 2.

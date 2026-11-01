@@ -521,8 +521,8 @@ def redraw_segments(font, w, h, cov, scale, out, new_x):
             phases[r] = 0
 
     for code, g in font["chars"].items():
-        if code != ord("#") and not ord("0") <= code <= ord("9"):
-            continue  # AM/PM share a cell but are not 34-segment digits.
+        if chr(code) not in "#:" and not ord("0") <= code <= ord("9"):
+            continue  # AM/PM share a cell but are not 34-segment glyphs.
         key = (g["x"], g["w"])
         if g["w"] != cell_w or key not in new_x:
             continue
