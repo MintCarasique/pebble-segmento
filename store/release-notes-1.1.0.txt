@@ -1,0 +1,2 @@
+• Add a rain cloud icon in front of the chance of precipitation.
+• Count the whole night of sleep, including nights split into several sessions by waking up.
