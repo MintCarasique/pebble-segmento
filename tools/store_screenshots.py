@@ -16,7 +16,8 @@ VARIANTS = {
     'white': (12, 'CLOCK_17_SEGMENTS_ROUNDED'),
     'dots': (2, 'CLOCK_DOTS'),
 }
-DEVICES = {'pebble-time-2': 'emery', 'pebble-round-2': 'gabbro'}
+DEVICES = {'pebble-time-2': 'emery', 'pebble-round-2': 'gabbro', 'pebble-time': 'basalt',
+           'pebble-time-round': 'chalk'}
 
 
 def run(args, cwd=ROOT, env=None, timeout=180):
@@ -49,6 +50,7 @@ def main():
                 run(['pebble', 'install', '--emulator', platform, str(pbw)], timeout=180)
                 time.sleep(5)
                 out = ROOT / 'store' / device / (name + '.png')
+                out.parent.mkdir(exist_ok=True)
                 run(['pebble', 'screenshot', '--emulator', platform, '--no-open', str(out)], timeout=90)
 
 

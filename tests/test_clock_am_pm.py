@@ -6,10 +6,12 @@ from pathlib import Path
 import struct
 from PIL import Image
 
+# At 45px a stroke is one pixel either way, and the box-filtered reference smears it over two
+MIN_OVERLAP = {'small': 0.7, 'tiny': 0.6}
 sources = {'34': 'segments80', '17': 'segments80_2', '17r': 'segments80_2r',
            '7': 'segments80_3', 'dots': 'segments80_4'}
-for name, source in sources.items():
-    data = Path(f'resources/fonts/clock_{name}_small.bin').read_bytes()
+for size, (name, source) in [(size, font) for size in ('small', 'tiny') for font in sources.items()]:
+    data = Path(f'resources/fonts/clock_{name}_{size}.bin').read_bytes()
     _, count, width, _, _ = struct.unpack_from('<BBHHH', data)
     glyphs = {}
     for i in range(count):
@@ -25,5 +27,5 @@ for name, source in sources.items():
             reference = original.crop((503, source_y, 545, source_y + 40)).resize((w, h), Image.Resampling.BOX).convert('L')
             expected = [reference.getpixel((col, row)) >= 128 for row in range(h) for col in range(w)]
             overlap = sum(a and b for a, b in zip(actual, expected)) / sum(a or b for a, b in zip(actual, expected))
-            assert overlap > 0.7, f'{name} {char}: shape differs from original ({overlap:.2f})'
-            print(f'{name} {char}: OK ({overlap:.2f})')
+            assert overlap > MIN_OVERLAP[size], f'{name}_{size} {char}: shape differs from original ({overlap:.2f})'
+            print(f'{name}_{size} {char}: OK ({overlap:.2f})')

@@ -81,23 +81,28 @@ static int wind_speed(void) {
   }
 }
 
+// A shorter name where the original's doesn't fit on the line
+static const char *fit(const char *name, const char *short_name) {
+  return strlen(name) <= LINE_CHARS ? name : short_name;
+}
+
 // The original's condition names for the Garmin conditions it maps Open-Meteo's codes to
 static const char *condition(int code) {
   switch (code) {
     case 0: return "CLEAR";
-    case 1: case 2: return "PARTLY CLOUDY";
+    case 1: case 2: return fit("PARTLY CLOUDY", "SOME CLOUDS");
     case 3: return "CLOUDY";
     case 45: case 48: return "FOG";
     case 51: case 53: case 61: return "LIGHT RAIN";
     case 55: case 63: return "RAIN";
-    case 56: case 57: case 66: case 67: return "FREEZING RAIN";
+    case 56: case 57: case 66: case 67: return fit("FREEZING RAIN", "ICY RAIN");
     case 65: case 82: return "HEAVY RAIN";
     case 71: case 77: return "LIGHT SNOW";
     case 73: return "SNOW";
     case 75: return "HEAVY SNOW";
-    case 80: case 81: return "SCATTERED SHOWERS";
-    case 85: case 86: return "HEAVY SHOWERS";
-    case 95: case 96: case 99: return "THUNDERSTORMS";
+    case 80: case 81: return fit("SCATTERED SHOWERS", "SHOWERS");
+    case 85: case 86: return fit("HEAVY SHOWERS", "HVY SHOWERS");
+    case 95: case 96: case 99: return fit("THUNDERSTORMS", "T-STORMS");
     default: return "UNKNOWN";
   }
 }
@@ -113,12 +118,16 @@ void weather_format_lines(char *line1, size_t size1, char *line2, size_t size2) 
   if (s_weather.wind_dir >= 0) {
     bearing[0] = 'a' + ((s_weather.wind_dir + 180) * 2 + 45) / 90 % 8;
   }
+  char precip[8] = "";
   if (s_weather.precip >= 0) {
-    snprintf(line1, size1, "%d%c %s%d *%d%%", temperature(), g_settings.fahrenheit ? 'F' : 'C',
-             bearing, wind_speed(), s_weather.precip);
-  } else {
-    snprintf(line1, size1, "%d%c %s%d", temperature(), g_settings.fahrenheit ? 'F' : 'C',
-             bearing, wind_speed());
+    snprintf(precip, sizeof(precip), " *%d%%", s_weather.precip);
+  }
+  const char unit = g_settings.fahrenheit ? 'F' : 'C';
+  snprintf(line1, size1, "%d%c %s%d%s", temperature(), unit, bearing, wind_speed(), precip);
+  if (strlen(line1) > WEATHER1_CHARS) {
+    // The arrow and the rain cloud keep the values apart without the spaces
+    snprintf(line1, size1, "%d%c%s%d%s", temperature(), unit, bearing, wind_speed(),
+             precip[0] ? precip + 1 : precip);
   }
   snprintf(line2, size2, "%s", condition(s_weather.code));
 }

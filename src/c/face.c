@@ -2,6 +2,7 @@
 
 #include "canvas.h"
 #include "config.h"
+#include "live.h"
 #include "settings.h"
 #include "theme.h"
 #include "values.h"
@@ -98,7 +99,53 @@ static GColor icon_color(bool active) {
   return color(active ? COLOR_DATA : COLOR_FIELD_BG);
 }
 
-#if defined(PBL_ROUND)
+#if defined(PBL_PLATFORM_CHALK)
+
+// Time Round: the rows of Round 2 with the smaller fonts and the 45px clock, packed into the
+// 180 px circle; the sunrise and sunset go without their labels on either side of the moon
+static void draw_layout(void) {
+  const int cx = 90, bar_w = 3;
+  const int clock_h = s_clock.line_height;
+  const int half_clock_w = (canvas_text_width(&s_clock, "#####") + 1) / 2;
+  const int cell_w = canvas_text_width(&s_field, "#"), half5 = 5 * cell_w / 2;
+
+  const int moon_c = 16;
+  canvas_text(&s_moon, g_values.moon, cx, moon_c, ALIGN_CENTER, true, color(COLOR_MOON));
+  canvas_text(&s_sun, g_values.sunrise, cx - 13, moon_c, ALIGN_RIGHT, true, color(COLOR_DATA));
+  canvas_text(&s_sun, g_values.sunset, cx + 13, moon_c, ALIGN_LEFT, true, color(COLOR_DATA));
+
+  canvas_text(&s_small, g_values.weather1, cx, 29, ALIGN_CENTER, false, color(COLOR_DATA));
+  canvas_text(&s_small, g_values.weather2, cx, 42, ALIGN_CENTER, false, color(COLOR_DATA));
+
+  const int clock_y = 56;
+  draw_clock(cx, clock_y + clock_h / 2);
+  const int bar_bottom = clock_y + clock_h + 1;
+  draw_bar(cx - half_clock_w - bar_w - bar_w, bar_bottom, g_values.bar_left, clock_h, COLOR_BAR_LEFT);
+  draw_bar(cx + half_clock_w + bar_w, bar_bottom, g_values.bar_right, clock_h, COLOR_BAR_RIGHT);
+
+  canvas_text(&s_small, g_values.date, cx, 105, ALIGN_CENTER, false, color(COLOR_DATE));
+
+  const int fields_y = 119;
+  for (int i = 0; i < 3; i++) {
+    draw_field(&g_values.fields[i], cx + (i - 1) * 40, fields_y - 3, fields_y + 9, 3, cell_w, &s_label, &s_field);
+  }
+
+  // Steps between Quiet Time and the phone connection, as in the corners of Time 2 (there is no
+  // alarm to show, see HAS_ALARM)
+  const int steps_y = 143, icon_c = steps_y + s_field.line_height / 2;
+  if (!g_settings.hide_unlit) {
+    canvas_text(&s_field, "#####", cx - half5 + 3, steps_y, ALIGN_LEFT, false, color(COLOR_FIELD_BG));
+  }
+  canvas_text(&s_field, g_values.bottom, cx + half5 + 3, steps_y, ALIGN_RIGHT, false, color(COLOR_DATA));
+  canvas_icon(&s_icons, 'D', cx - half5 - 4, icon_c, ALIGN_RIGHT, icon_color(g_values.quiet));
+  canvas_icon(&s_icons, g_values.connected ? 'L' : 'M', cx + half5 + 6, icon_c, ALIGN_LEFT,
+              icon_color(!g_values.connected));
+
+  const GPoint battery = canvas_icon(&s_icons, 'B', cx - 13, 164, ALIGN_LEFT, GColorDarkGray);
+  draw_battery_level(battery.x + 3, battery.y + 3);
+}
+
+#elif defined(PBL_ROUND)
 
 // Segment34View.mc with the Round260 constants and the default settings
 static void draw_layout(void) {
@@ -161,21 +208,25 @@ static void draw_layout(void) {
 
 #else
 
-// Time 2: the same rows spread over 228 px with equal gaps, the sun and moon grouped as on
-// the round face, status icons in the corners
+// Time 2 and the 144 x 168 watches: the same rows spread over the screen with equal gaps, the
+// sun and moon grouped as on the round face, status icons in the corners
 static void draw_layout(void) {
-  const int cx = 100, bar_w = 3, cell_w = 12, edge = 5, inset = 4;
+  const int w = PBL_DISPLAY_WIDTH, h = PBL_DISPLAY_HEIGHT;
+  const int cx = w / 2, bar_w = 3, edge = 5, inset = 4;
+  const int small_h = s_small.line_height, field_h = s_field.line_height;
+  const int cell_w = canvas_text_width(&s_field, "#"), half5 = 5 * cell_w / 2;
+  const int sun_offset = w >= 200 ? 16 : 12;  // the labels stay clear of the corner icons
   const int clock_h = s_clock.line_height;
   const int half_clock_w = (canvas_text_width(&s_clock, "#####") + 1) / 2;
 
   // Row heights, and their tops with the 4 px margins and the leftover split into six gaps
-  const int16_t rows[] = { 20, 13, 13, clock_h, 13, 5 + 4 + 13, 20 };
+  const int16_t rows[] = { 20, small_h, small_h, clock_h, small_h, 5 + 4 + field_h, 20 };
   int16_t top[ARRAY_LENGTH(rows)];
   int used = 0;
   for (unsigned i = 0; i < ARRAY_LENGTH(rows); i++) {
     used += rows[i];
   }
-  const int spare = 228 - 2 * 4 - used, gaps = ARRAY_LENGTH(rows) - 1;
+  const int spare = h - 2 * 4 - used, gaps = ARRAY_LENGTH(rows) - 1;
   int above = 0;
   for (unsigned i = 0; i < ARRAY_LENGTH(rows); i++) {
     top[i] = 4 + above + (2 * i * spare + gaps) / (2 * gaps);  // rounded share of the gaps
@@ -184,13 +235,13 @@ static void draw_layout(void) {
 
   // Sunrise, moon, sunset; Quiet Time and the phone connection in the corners
   const int top_c = top[0] + 10;
-  canvas_text(&s_label, "SUNRISE:", cx - 16, top[0] - 1, ALIGN_RIGHT, false, color(COLOR_FIELD_LABEL));
-  canvas_text(&s_sun, g_values.sunrise, cx - 16, top[0] + 6, ALIGN_RIGHT, false, color(COLOR_DATA));
-  canvas_text(&s_label, "SUNSET:", cx + 16, top[0] - 1, ALIGN_LEFT, false, color(COLOR_FIELD_LABEL));
-  canvas_text(&s_sun, g_values.sunset, cx + 16, top[0] + 6, ALIGN_LEFT, false, color(COLOR_DATA));
+  canvas_text(&s_label, "SUNRISE:", cx - sun_offset, top[0] - 1, ALIGN_RIGHT, false, color(COLOR_FIELD_LABEL));
+  canvas_text(&s_sun, g_values.sunrise, cx - sun_offset, top[0] + 6, ALIGN_RIGHT, false, color(COLOR_DATA));
+  canvas_text(&s_label, "SUNSET:", cx + sun_offset, top[0] - 1, ALIGN_LEFT, false, color(COLOR_FIELD_LABEL));
+  canvas_text(&s_sun, g_values.sunset, cx + sun_offset, top[0] + 6, ALIGN_LEFT, false, color(COLOR_DATA));
   canvas_text(&s_moon, g_values.moon, cx, top_c, ALIGN_CENTER, true, color(COLOR_MOON));
   canvas_icon(&s_icons, 'D', inset, top_c, ALIGN_LEFT, icon_color(g_values.quiet));
-  canvas_icon(&s_icons, g_values.connected ? 'L' : 'M', 199 - inset, top_c, ALIGN_RIGHT,
+  canvas_icon(&s_icons, g_values.connected ? 'L' : 'M', w - 1 - inset, top_c, ALIGN_RIGHT,
               icon_color(!g_values.connected));
 
   canvas_text(&s_small, g_values.weather1, cx, top[1], ALIGN_CENTER, false, color(COLOR_DATA));
@@ -203,22 +254,24 @@ static void draw_layout(void) {
 
   canvas_text(&s_small, g_values.date, cx, top[4], ALIGN_CENTER, false, color(COLOR_DATE));
 
-  // Four fields edge to edge, the original's 3-3-3-3 layout
-  const int data_w = 200 - 2 * edge;
-  for (int i = 0; i < 4; i++) {
-    const int x = edge + ((6 * i + 3) * data_w + 12) / 24;  // rounded (1.5 + 3i) / 12 of the width
+  // The fields edge to edge, as the original's 3-3-3-3 layout on Time 2
+  const int data_w = w - 2 * edge;
+  for (int i = 0; i < FIELD_COUNT; i++) {
+    const int x = edge + ((2 * i + 1) * data_w + FIELD_COUNT) / (2 * FIELD_COUNT);  // rounded middles
     draw_field(&g_values.fields[i], x, top[5] - 3, top[5] + 9, 3, cell_w, &s_label, &s_field);
   }
 
   // Battery, steps, alarm: on one centre line that mirrors the top one
-  const int bottom_c = 227 - top_c, half5 = 30, steps_y = bottom_c - 6;
+  const int bottom_c = h - 1 - top_c, steps_y = bottom_c - field_h / 2;
   if (!g_settings.hide_unlit) {
     canvas_text(&s_field, "#####", cx - half5 + 3, steps_y, ALIGN_LEFT, false, color(COLOR_FIELD_BG));
   }
   canvas_text(&s_field, g_values.bottom, cx + half5 + 3, steps_y, ALIGN_RIGHT, false, color(COLOR_DATA));
   const GPoint battery = canvas_icon(&s_icons, 'B', inset, bottom_c, ALIGN_LEFT, GColorDarkGray);
   draw_battery_level(battery.x + 3, battery.y + 3);
-  canvas_icon(&s_icons, 'A', 199 - inset, bottom_c, ALIGN_RIGHT, icon_color(g_values.alarm));
+  if (HAS_ALARM) {
+    canvas_icon(&s_icons, 'A', w - 1 - inset, bottom_c, ALIGN_RIGHT, icon_color(g_values.alarm));
+  }
 }
 
 #endif

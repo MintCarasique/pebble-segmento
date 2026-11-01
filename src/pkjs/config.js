@@ -80,7 +80,7 @@ module.exports = [
     type: 'section',
     items: [
       { type: 'heading', defaultValue: 'Data fields' },
-      // The defaults differ per watch (Round 2 has no heart rate sensor), so the watch keeps its
+      // The defaults differ per watch (only Time 2 has a heart rate sensor), so the watch keeps its
       // own until a field is changed here
       field('FIELD_1', 'Left field', 'distance'),
       field('FIELD_2', 'Second field', 'heart'),

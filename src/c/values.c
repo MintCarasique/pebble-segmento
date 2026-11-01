@@ -55,8 +55,13 @@ void values_update_time(struct tm *t) {
     snprintf(g_values.clock, sizeof(g_values.clock), "%02d%02d%c", hour, t->tm_min, t->tm_hour < 12 ? 'A' : 'P');
     g_values.clock_bg = "####B";
   }
-  snprintf(g_values.date, sizeof(g_values.date), "%s, %d %s %d",
-           DAYS[t->tm_wday], t->tm_mday, MONTHS[t->tm_mon], t->tm_year + 1900);
+  // "THU, 29 OCT 2026" is 16 characters; the narrower screens leave out the year
+  if (LINE_CHARS >= 16) {
+    snprintf(g_values.date, sizeof(g_values.date), "%s, %d %s %d",
+             DAYS[t->tm_wday], t->tm_mday, MONTHS[t->tm_mon], t->tm_year + 1900);
+  } else {
+    snprintf(g_values.date, sizeof(g_values.date), "%s, %d %s", DAYS[t->tm_wday], t->tm_mday, MONTHS[t->tm_mon]);
+  }
   g_values.moon[0] = moon_phase(t);
   g_values.moon[1] = '\0';
 }

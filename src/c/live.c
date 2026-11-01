@@ -30,6 +30,8 @@ bool quiet_time(void) {
 bool alarm_set(void) {
 #if defined(SEGMENTO_DEMO)
   return true;
+#elif !HAS_ALARM
+  return false;
 #else
   time_t next;
   return alarm_service_peek_next(&next);
@@ -59,8 +61,12 @@ bool health_available(HealthMetric metric) {
 bool health_available_since(HealthMetric metric, time_t start) {
 #if defined(SEGMENTO_DEMO)
   (void)start;
-  // Round 2 has no heart rate sensor
-  return metric != HealthMetricHeartRateBPM || PBL_IF_ROUND_ELSE(false, true);
+  // Of these watches only Time 2 has a heart rate sensor
+#if defined(PBL_PLATFORM_EMERY)
+  return true;
+#else
+  return metric != HealthMetricHeartRateBPM;
+#endif
 #else
   const time_t now = time(NULL);
   return health_service_metric_accessible(metric, start, now) &

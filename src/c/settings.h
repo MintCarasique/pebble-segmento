@@ -37,8 +37,12 @@ typedef enum {
   DISTANCE_MI,
 } DistanceUnit;
 
-// Round 2 has room for three fields under the date, Time 2 for four
-#define FIELD_COUNT PBL_IF_ROUND_ELSE(3, 4)
+// Time 2 has room for four fields under the date, the other watches for three
+#if defined(PBL_PLATFORM_EMERY)
+#define FIELD_COUNT 4
+#else
+#define FIELD_COUNT 3
+#endif
 
 typedef struct {
   uint8_t theme;

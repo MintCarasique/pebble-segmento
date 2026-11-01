@@ -1,8 +1,8 @@
 # Segmento
 
 A Pebble port of [Segment34 Mk3](https://github.com/ludw/Segment34mk3), the 34-segment Garmin
-watchface by [Ludvig Wadenstein (ludw)](https://github.com/ludw), for Pebble Time 2 (emery) and
-Pebble Round 2 (gabbro).
+watchface by [Ludvig Wadenstein (ludw)](https://github.com/ludw), for Pebble Time 2 (emery),
+Pebble Round 2 (gabbro), Pebble Time and Time Steel (basalt) and Pebble Time Round (chalk).
 
 The face draws the original bitmap fonts straight into the framebuffer, blending glyph edges in
 the Pebble 64-color palette the way the original does on Garmin's 64-color MIP screens.
@@ -12,16 +12,23 @@ the Pebble 64-color palette the way the original does on Garmin's 64-color MIP s
 - Round 2 (260×260) follows the original's Round260 geometry (fenix 7) pixel for pixel
 - Time 2 (200×228) uses the original's small font set, a 64px clock and the corners of the
   rectangular screen
+- Time and Time Steel (144×168) use the Time 2 layout with a 45px clock, the small LED font
+  shrunk from 9×13 to 7×10 and three data fields
+- Time Round (180×180) packs the Round 2 rows into the smaller circle with the same fonts as
+  Time; sunrise and sunset go without their labels
+- Long condition names get shorter ones where they don't fit ("SHOWERS"), and the first weather
+  line drops its spaces
 - Top: sunrise, moon phase and sunset; two weather lines (temperature, wind, chance of
   precipitation; condition)
 - Clock with unlit segments behind it, side bars for step and active-minute goals
-- Date, then data fields: distance, heart rate (Time 2 only), weekly active minutes, sleep
+- Date, then data fields: distance, heart rate (Time 2 only, which has room for a fourth field),
+  weekly active minutes, sleep
 - Bottom: steps and battery level
 - Status icons for Bluetooth, alarm and Quiet Time, drawn unlit when inactive
 - The 24 MIP color themes of the original, which already use the Pebble palette
 
 Only data that Pebble actually provides is shown: no stress, body battery, recovery time, VO2 max
-or notification count, and no heart rate on Round 2.
+or notification count, and no heart rate on the watches without the sensor.
 
 Settings page: color theme, clock font (34, 17 or 7 segments, 17 rounded, dots), unlit
 segments, 12/24-hour time, the data fields, step and active-minute goals, units, hemisphere for
@@ -33,6 +40,8 @@ the moon, and weather from Open-Meteo for the current location or a fixed city.
 pebble build
 pebble install --emulator gabbro
 pebble install --emulator emery
+pebble install --emulator basalt
+pebble install --emulator chalk
 ```
 
 `SEGMENTO_DEMO=1 pebble build` builds the face with the mockup's sample data (20:42 on Thursday,

@@ -5,6 +5,13 @@
 // Live data from the watch. Screenshot builds (SEGMENTO_DEMO) get the mockup's sample data
 // instead, so every screenshot shows the same thing.
 
+// The SDK of Time and Time Round has no alarm API, so their faces leave the alarm icon out
+#if defined(_PBL_API_EXISTS_alarm_service_peek_next)
+#define HAS_ALARM 1
+#else
+#define HAS_ALARM 0
+#endif
+
 struct tm *shown_time(struct tm *t);
 bool quiet_time(void);
 bool alarm_set(void);

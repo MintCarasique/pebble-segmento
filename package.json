@@ -12,6 +12,8 @@
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
+      "basalt",
+      "chalk",
       "emery",
       "gabbro"
     ],
@@ -73,6 +75,15 @@
         },
         {
           "type": "raw",
+          "name": "FONT_CLOCK_34",
+          "file": "fonts/clock_34_tiny.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
+          ]
+        },
+        {
+          "type": "raw",
           "name": "FONT_CLOCK_17",
           "file": "fonts/clock_17.bin",
           "targetPlatforms": [
@@ -85,6 +96,15 @@
           "file": "fonts/clock_17_small.bin",
           "targetPlatforms": [
             "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "FONT_CLOCK_17",
+          "file": "fonts/clock_17_tiny.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
           ]
         },
         {
@@ -105,6 +125,15 @@
         },
         {
           "type": "raw",
+          "name": "FONT_CLOCK_7",
+          "file": "fonts/clock_7_tiny.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
+          ]
+        },
+        {
+          "type": "raw",
           "name": "FONT_CLOCK_DOTS",
           "file": "fonts/clock_dots.bin",
           "targetPlatforms": [
@@ -117,6 +146,15 @@
           "file": "fonts/clock_dots_small.bin",
           "targetPlatforms": [
             "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "FONT_CLOCK_DOTS",
+          "file": "fonts/clock_dots_tiny.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
           ]
         },
         {
@@ -137,6 +175,15 @@
         },
         {
           "type": "raw",
+          "name": "FONT_CLOCK_17R",
+          "file": "fonts/clock_17r_tiny.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
+          ]
+        },
+        {
+          "type": "raw",
           "name": "FONT_LABEL",
           "file": "fonts/smol.bin",
           "targetPlatforms": [
@@ -148,6 +195,8 @@
           "name": "FONT_LABEL",
           "file": "fonts/xsmol.bin",
           "targetPlatforms": [
+            "basalt",
+            "chalk",
             "emery"
           ]
         },
@@ -164,13 +213,28 @@
           "name": "FONT_SUN",
           "file": "fonts/smol.bin",
           "targetPlatforms": [
+            "basalt",
+            "chalk",
             "emery"
           ]
         },
         {
           "type": "raw",
           "name": "FONT_SMALL",
-          "file": "fonts/led_small.bin"
+          "file": "fonts/led_small.bin",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "FONT_SMALL",
+          "file": "fonts/led_tiny.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
+          ]
         },
         {
           "type": "raw",
@@ -186,6 +250,15 @@
           "file": "fonts/led_small_fixed.bin",
           "targetPlatforms": [
             "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "FONT_FIELD",
+          "file": "fonts/led_tiny_fixed.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
           ]
         },
         {

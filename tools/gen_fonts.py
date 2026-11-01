@@ -1,8 +1,9 @@
 """Converts the original Segment34 Mk3 bitmap fonts into Segmento's raw font resources.
 
 Reads the BMFont files (.fnt + .png) in mockup/fonts and writes resources/fonts/<name>.bin, one
-per font and size the watch uses. The clock fonts are written twice: at their own 80px for
-Round 2 and shrunk to 64px for Time 2 by leaving out rows and columns (see decimate_font());
+per font and size the watch uses. The clock fonts are written in four sizes: at their own 80px
+for Round 2, and shrunk by leaving out rows and columns (see decimate_font()) to 64px for Time 2
+and 45px for Time Round and the 144 x 168 watches;
 the 34-segment one is drawn again from its geometry instead (see redraw_segments()).
 
 Run after changing a source font:
@@ -39,9 +40,16 @@ FONTS = {
     "clock_7_small": ("segments80_3", True, 0.8),
     "clock_dots_small": ("segments80_4", True, 0.8),
     "clock_17r_small": ("segments80_2r", True, 0.8),
+    "clock_34_tiny": ("segments80", True, 0.5625),
+    "clock_17_tiny": ("segments80_2", True, 0.5625),
+    "clock_7_tiny": ("segments80_3", True, 0.5625),
+    "clock_dots_tiny": ("segments80_4", True, 0.5625),
+    "clock_17r_tiny": ("segments80_2r", True, 0.5625),
     "led": ("led_lines", False, 1),
     "led_small": ("led_small_lines", False, 1),
     "led_small_fixed": ("led_small_lines_fixed", False, 1),
+    "led_tiny": ("led_small_lines", False, 10 / 13),
+    "led_tiny_fixed": ("led_small_lines_fixed", False, 10 / 13),
     "smol": ("smol", False, 1),
     "xsmol": ("xsmol", False, 1),
     "storre": ("storre", False, 1),
@@ -104,6 +112,47 @@ def scale_font(font, w, h, cov, scale):
         g.update(w=r(g["x"] + g["w"]) - x0, h=r(g["y"] + g["h"]) - y0, x=x0, y=y0,
                  xo=r(g["xo"]), yo=r(g["yo"]), xa=r(g["xa"]))
     return sw, sh, out
+
+
+def shrink_led(font, w, h, cov, scale):
+    """Shrinks the small LED font by leaving out the same rows from every glyph and the same
+    columns from the full-width ones, as decimate_font() does for the clocks: the 1px lines stay
+    sharp. The unlit "#" cell, a grid of dots, is drawn anew on the smaller cell."""
+    solid = [[c >= 0.5 for c in row] for row in cov]
+    ref = font["chars"][ord("#")]
+    full = sorted({(g["x"], g["w"]) for c, g in font["chars"].items()
+                   if g["w"] == ref["w"] and c != ord("#")})
+    rows = pick_kept(line_costs([[solid[y][x0 + i] for x0, gw in full for i in range(gw)]
+                                 for y in range(h)]), js_round(h * scale))
+    cols = pick_kept(line_costs([[solid[y][x0 + i] for x0, _ in full for y in range(h)]
+                                 for i in range(ref["w"])]), js_round(ref["w"] * scale))
+    cells = {}
+    for g in font["chars"].values():
+        if g["w"]:
+            cells[(g["x"], g["w"])] = cols if g["w"] == ref["w"] else list(range(g["w"]))
+    # A left-out row or column hands its pixels to the one it joins, so diagonals don't break
+    row_groups = merge_groups(rows, h)
+    out_w = sum(len(c) for c in cells.values())
+    out = [[0.0] * out_w for _ in rows]
+    new_x = {}
+    x = 0
+    for (x0, gw), kept in sorted(cells.items()):
+        new_x[(x0, gw)] = x
+        col_groups = merge_groups(kept, gw)
+        for ty in range(len(rows)):
+            for tx in range(len(kept)):
+                if x0 == ref["x"]:
+                    out[ty][x + tx] = float(tx % 2 == 0 and ty % 2 == 0)
+                else:
+                    out[ty][x + tx] = max(cov[sy][x0 + sx] for sy in row_groups[ty] for sx in col_groups[tx])
+        x += len(kept)
+    r = lambda n: js_round(n * scale)
+    font["lh"] = r(font["lh"])
+    for g in font["chars"].values():
+        key = (g["x"], g["w"])
+        g.update(x=new_x.get(key, 0), y=0, w=len(cells[key]) if key in cells else 0,
+                 h=len(rows) if key in cells else 0, xo=r(g["xo"]), yo=r(g["yo"]), xa=r(g["xa"]))
+    return out_w, len(rows), out
 
 
 def checker_mask(w, h, cov):
@@ -211,10 +260,10 @@ def decimate_font(font, w, h, cov, scale):
         x += len(cols)
     if font.get("redraw"):
         redraw_segments(font, w, h, cov, scale, out, new_x)
-    if font.get("straighten_17"):
+    if font.get("straighten_17") and target_h == 64:  # drawn for the Time 2 clock only
         straighten_17_segments(font, out, new_x)
     if font.get("redraw_dots"):
-        redraw_dots(font, cov, out, new_x)
+        redraw_dots(font, cov, out, new_x, target_h)
 
     r = lambda n: js_round(n * scale)
     font["lh"] = r(font["lh"])
@@ -225,21 +274,31 @@ def decimate_font(font, w, h, cov, scale):
         y0 = sum(row < g["y"] for row in rows)
         y1 = sum(row < g["y"] + g["h"] for row in rows)
         g.update(x=new_x.get(key, 0), y=y0, w=len(cells[key]) if key in cells else 0, h=y1 - y0 if key in cells else 0,
-                 xo=r(g["xo"]), yo=r(g["yo"]), xa=r(g["xa"]))
+                 xo=r(g["xo"]), yo=sum(row < g["yo"] for row in rows), xa=r(g["xa"]))
     return out_w, target_h, out
 
 
 
 
-def redraw_dots(font, cov, out, new_x):
-    """Build identical 5x5 dots on a 5 by 9 grid for the Time 2 clock."""
-    shape = ((0, 1, 1, 1, 0), (1, 1, 1, 1, 1), (1, 1, 1, 1, 1),
-             (1, 1, 1, 1, 1), (0, 1, 1, 1, 0))
+# Dot size per clock height: the 5 x 9 grid has a 1px gap between dots
+DOT_SIZES = {64: 5, 45: 3}
+DOT_SHAPES = {
+    5: ((0, 1, 1, 1, 0), (1, 1, 1, 1, 1), (1, 1, 1, 1, 1), (1, 1, 1, 1, 1), (0, 1, 1, 1, 0)),
+    3: ((1, 1, 1), (1, 1, 1), (1, 1, 1)),
+}
+
+
+def redraw_dots(font, cov, out, new_x, th):
+    """Build identical round dots on a 5 by 9 grid, centred in the cell, for the shrunk clocks."""
+    size = DOT_SIZES[th]
+    shape, pitch = DOT_SHAPES[size], size + 1
     for code in [ord("#"), *range(ord("0"), ord("9") + 1)]:
         g = font["chars"][code]
         ox = new_x[(g["x"], g["w"])]
-        for y in range(64):
-            for x in range(34):
+        tw = js_round(g["w"] * th / 80)
+        top, left = (th - (9 * pitch - 1)) // 2, (tw - (5 * pitch - 1)) // 2
+        for y in range(th):
+            for x in range(tw):
                 out[y][ox + x] = 0.0
         for row in range(9):
             for col in range(5):
@@ -249,16 +308,15 @@ def redraw_dots(font, cov, out, new_x):
                     for dy in range(-2, 3) for dx in range(-2, 3)) >= 13
                 if not lit:
                     continue
-                cx = 4 + col * 6
-                cy = 7 + row * 6
-                for dy in range(5):
-                    for dx in range(5):
-                        x, y = cx + dx - 2, cy + dy - 2
-                        edge = any(not (0 <= dx + sx < 5 and 0 <= dy + sy < 5)
+                for dy in range(size):
+                    for dx in range(size):
+                        x, y = left + col * pitch + dx, top + row * pitch + dy
+                        edge = any(not (0 <= dx + sx < size and 0 <= dy + sy < size)
                                    or not shape[dy + sy][dx + sx]
                                    for sx, sy in ((-1, 0), (1, 0), (0, -1), (0, 1)))
                         if shape[dy][dx] and (code != ord("#") or edge or (dx + dy) % 2 == 0):
                             out[y][ox + x] = 1.0
+
 
 def straighten_17_segments(font, out, new_x):
     """Replace recognizable half-cells with straight pixel diagonals."""
@@ -515,8 +573,9 @@ def redraw_segments(font, w, h, cov, scale, out, new_x):
     phases = [0 if even >= odd else 1 for even, odd in phase_votes]
     # Keep the original checker phase in these small areas, where changing
     # phase makes adjacent dots touch across the curved divider.
+    # (Pixels of the 64px Time 2 glyph, 34 of the 42 columns wide, in source coordinates.)
     for tx, ty in ((28, 3), (27, 29), (4, 59)):
-        r = region((tx + 0.5) / sx, (ty + 0.5) / sy)
+        r = region((tx + 0.5) * 42 / 34, (ty + 0.5) / 0.8)
         if r >= 0:
             phases[r] = 0
 
@@ -614,7 +673,8 @@ def convert(source, antialias, scale):
     font["straighten_17"] = source == "segments80_2"
     font["redraw"] = source == "segments80"  # the 34-segment font, see redraw_segments()
     if scale != 1:
-        shrink = decimate_font if source.startswith("segments") else scale_font
+        shrink = (decimate_font if source.startswith("segments") else
+                  shrink_led if source.startswith("led_small_lines") else scale_font)
         w, h, cov = shrink(font, w, h, cov, scale)
     glyphs = sorted(font["chars"].items())
     data = struct.pack("<BBHHH", font["lh"], len(glyphs), w, h, 0)
