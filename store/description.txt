@@ -1,12 +1,13 @@
-Segmento brings the distinctive 34-segment display of Segment34 Mk3 to Pebble Time 2 and Pebble Round 2.
+Segmento brings the distinctive 34-segment display of Segment34 Mk3 to Pebble Time 2, Pebble Round 2, Pebble Time, Pebble Time Steel and Pebble Time Round.
 
 Keep the essentials in view: time and date, weather, sunrise and sunset, moon phase, steps, battery and configurable Pebble Health fields. Choose from 24 color themes and five clock styles, including 34-segment, 17-segment, rounded 17-segment, 7-segment and dots.
 
 Features:
 • Weather from Open-Meteo using your current location or a fixed city
 • Configurable fields, units, time format and daily goal bars
-• Bluetooth, alarm and Quiet Time indicators
-• Heart rate on Pebble Time 2; Pebble Round 2 has no heart rate sensor
+• Bluetooth, alarm and Quiet Time indicators (no alarm indicator on Pebble Time, Time Steel and Time Round, which don't let watchfaces read alarms)
+• Heart rate on Pebble Time 2, the only one of these watches with a heart rate sensor
+• Layouts drawn for each screen: four data fields on Pebble Time 2, three on the others
 
 Weather requires a connected phone and an internet connection. Current-location weather uses your phone's location and sends coordinates to Open-Meteo. Availability of health data depends on your watch and Pebble Health.
 

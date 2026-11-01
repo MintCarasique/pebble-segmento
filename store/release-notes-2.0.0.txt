@@ -1,0 +1,4 @@
+Segmento now supports Pebble Time, Pebble Time Steel and Pebble Time Round.
+
+• New layouts for the 144 x 168 and 180 x 180 screens, with a 45px clock in all five styles and a smaller LED font.
+• Long weather conditions get shorter names where they don't fit, so "SCATTERED SHOWERS" no longer runs off the Pebble Time 2 screen.
