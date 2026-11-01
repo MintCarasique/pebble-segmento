@@ -27,3 +27,5 @@ void canvas_text(const Font *font, const char *text, int x, int y, Align align, 
 // Draws an icon so its visible pixels start at x (ALIGN_LEFT) or end at x (ALIGN_RIGHT) and
 // are centred on y; returns the pen position it used
 GPoint canvas_icon(const Font *font, char icon, int x, int y, Align align, GColor color);
+// Size of an icon's visible pixels
+GSize canvas_icon_size(const Font *font, char icon);

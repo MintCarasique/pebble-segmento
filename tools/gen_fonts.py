@@ -54,6 +54,7 @@ FONTS = {
     "xsmol": ("xsmol", False, 1),
     "storre": ("storre", False, 1),
     "icons": ("icons", True, 1),
+    "icons_small": ("icons", True, 0.7),
     "moon": ("moon", True, 1),
 }
 
@@ -114,10 +115,25 @@ def scale_font(font, w, h, cov, scale):
     return sw, sh, out
 
 
+# Glyphs of the shrunk LED font drawn by hand: digits whose diagonal would get a kink where a
+# left-out line hands its pixels on, and the percent sign, whose small rings would fill in
+LED_TINY_GLYPHS = {
+    "0": ["..###..", "##...##", "#....##", "#...#.#", "#..#..#",
+          "#.#...#", "##....#", "#.....#", ".#...#.", "..###.."],
+    "2": ["..###..", "##...##", "......#", "......#", ".....#.",
+          "....#..", "...#...", "..#....", ".#.....", "#######"],
+    "7": ["#######", "......#", "......#", ".....#.", "....#..",
+          "...#...", "..#....", ".#.....", "#......", "#......"],
+    "%": [".......", "###...#", "#.#..#.", "###.#..", "...#...",
+          "..#.###", ".#..#.#", "#...###", ".......", "......."],
+}
+
+
 def shrink_led(font, w, h, cov, scale):
     """Shrinks the small LED font by leaving out the same rows from every glyph and the same
     columns from the full-width ones, as decimate_font() does for the clocks: the 1px lines stay
-    sharp. The unlit "#" cell, a grid of dots, is drawn anew on the smaller cell."""
+    sharp. The unlit "#" cell, a grid of dots, is drawn anew on the smaller cell, and a few
+    glyphs by hand (LED_TINY_GLYPHS)."""
     solid = [[c >= 0.5 for c in row] for row in cov]
     ref = font["chars"][ord("#")]
     full = sorted({(g["x"], g["w"]) for c, g in font["chars"].items()
@@ -130,6 +146,8 @@ def shrink_led(font, w, h, cov, scale):
     for g in font["chars"].values():
         if g["w"]:
             cells[(g["x"], g["w"])] = cols if g["w"] == ref["w"] else list(range(g["w"]))
+    by_hand = {(g["x"], g["w"]): LED_TINY_GLYPHS[chr(c)] for c, g in font["chars"].items()
+               if chr(c) in LED_TINY_GLYPHS}
     # A left-out row or column hands its pixels to the one it joins, so diagonals don't break
     row_groups = merge_groups(rows, h)
     out_w = sum(len(c) for c in cells.values())
@@ -143,6 +161,8 @@ def shrink_led(font, w, h, cov, scale):
             for tx in range(len(kept)):
                 if x0 == ref["x"]:
                     out[ty][x + tx] = float(tx % 2 == 0 and ty % 2 == 0)
+                elif (x0, gw) in by_hand:
+                    out[ty][x + tx] = float(by_hand[(x0, gw)][ty][tx] == "#")
                 else:
                     out[ty][x + tx] = max(cov[sy][x0 + sx] for sy in row_groups[ty] for sx in col_groups[tx])
         x += len(kept)
@@ -151,8 +171,44 @@ def shrink_led(font, w, h, cov, scale):
     for g in font["chars"].values():
         key = (g["x"], g["w"])
         g.update(x=new_x.get(key, 0), y=0, w=len(cells[key]) if key in cells else 0,
-                 h=len(rows) if key in cells else 0, xo=r(g["xo"]), yo=r(g["yo"]), xa=r(g["xa"]))
+                 h=len(rows) if key in cells else 0, yo=r(g["yo"]), xa=r(g["xa"]),
+                 # the narrower glyphs keep their width, so "1" moves left to stay in the cell
+                 xo=min(r(g["xo"]), len(cols) - len(cells[key])) if key in cells else r(g["xo"]))
     return out_w, len(rows), out
+
+
+def shrink_icons(font, w, h, cov, scale):
+    """Shrinks the icons glyph by glyph, leaving out rows and columns as shrink_led() does: the
+    1px outlines of the battery and the alarm stay whole instead of turning grey."""
+    cells = {}
+    for g in font["chars"].values():
+        key = (g["x"], g["y"], g["w"], g["h"])
+        if g["w"] and key not in cells:
+            x0, y0, gw, gh = key
+            solid = [[cov[y0 + y][x0 + x] >= 0.5 for x in range(gw)] for y in range(gh)]
+            rows = pick_kept(line_costs(solid), js_round(gh * scale))
+            cols = pick_kept(line_costs([list(c) for c in zip(*solid)]), js_round(gw * scale))
+            row_groups, col_groups = merge_groups(rows, gh), merge_groups(cols, gw)
+            cells[key] = [[max(cov[y0 + sy][x0 + sx] for sy in row_groups[ty] for sx in col_groups[tx])
+                           for tx in range(len(cols))] for ty in range(len(rows))]
+    out_h = max(len(c) for c in cells.values())
+    out_w = sum(len(c[0]) for c in cells.values())
+    out = [[0.0] * out_w for _ in range(out_h)]
+    new_x = {}
+    x = 0
+    for key, pixels in sorted(cells.items()):
+        new_x[key] = x
+        for ty, row in enumerate(pixels):
+            out[ty][x:x + len(row)] = row
+        x += len(pixels[0])
+    r = lambda n: js_round(n * scale)
+    font["lh"] = r(font["lh"])
+    for g in font["chars"].values():
+        key = (g["x"], g["y"], g["w"], g["h"])
+        pixels = cells.get(key)
+        g.update(x=new_x.get(key, 0), y=0, w=len(pixels[0]) if pixels else 0, h=len(pixels) if pixels else 0,
+                 xo=r(g["xo"]), yo=r(g["yo"]), xa=r(g["xa"]))
+    return out_w, out_h, out
 
 
 def checker_mask(w, h, cov):
@@ -674,7 +730,8 @@ def convert(source, antialias, scale):
     font["redraw"] = source == "segments80"  # the 34-segment font, see redraw_segments()
     if scale != 1:
         shrink = (decimate_font if source.startswith("segments") else
-                  shrink_led if source.startswith("led_small_lines") else scale_font)
+                  shrink_led if source.startswith("led_small_lines") else
+                  shrink_icons if source == "icons" else scale_font)
         w, h, cov = shrink(font, w, h, cov, scale)
     glyphs = sorted(font["chars"].items())
     data = struct.pack("<BBHHH", font["lh"], len(glyphs), w, h, 0)

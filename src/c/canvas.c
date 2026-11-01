@@ -105,23 +105,38 @@ void canvas_text(const Font *font, const char *text, int x, int y, Align align, 
   }
 }
 
+// Bounds of the visible pixels; the cells have different empty margins
+static void icon_bounds(const Font *font, const Glyph *g, int *x0, int *x1, int *y0, int *y1) {
+  *x0 = g->w, *x1 = -1, *y0 = g->h, *y1 = -1;
+  for (int j = 0; j < g->h; j++) {
+    for (int i = 0; i < g->w; i++) {
+      if (font_coverage(font, g->x + i, g->y + j)) {
+        *x0 = MIN(*x0, i);
+        *x1 = MAX(*x1, i);
+        *y0 = MIN(*y0, j);
+        *y1 = MAX(*y1, j);
+      }
+    }
+  }
+}
+
+GSize canvas_icon_size(const Font *font, char icon) {
+  const Glyph *g = font_glyph(font, (uint8_t)icon);
+  if (!g) {
+    return GSize(0, 0);
+  }
+  int x0, x1, y0, y1;
+  icon_bounds(font, g, &x0, &x1, &y0, &y1);
+  return GSize(x1 - x0 + 1, y1 - y0 + 1);
+}
+
 GPoint canvas_icon(const Font *font, char icon, int x, int y, Align align, GColor color) {
   const Glyph *g = font_glyph(font, (uint8_t)icon);
   if (!g) {
     return GPoint(x, y);
   }
-  // Bounds of the visible pixels; the cells have different empty margins
-  int x0 = g->w, x1 = -1, y0 = g->h, y1 = -1;
-  for (int j = 0; j < g->h; j++) {
-    for (int i = 0; i < g->w; i++) {
-      if (font_coverage(font, g->x + i, g->y + j)) {
-        x0 = MIN(x0, i);
-        x1 = MAX(x1, i);
-        y0 = MIN(y0, j);
-        y1 = MAX(y1, j);
-      }
-    }
-  }
+  int x0, x1, y0, y1;
+  icon_bounds(font, g, &x0, &x1, &y0, &y1);
   const GPoint pen = GPoint(x - g->x_offset - (align == ALIGN_RIGHT ? x1 : x0),
                             y - g->y_offset - (y0 + y1) / 2);
   draw_glyph(font, g, pen.x, pen.y, color);

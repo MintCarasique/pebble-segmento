@@ -263,13 +263,21 @@
         },
         {
           "type": "raw",
-          "name": "FONT_BATTERY",
-          "file": "fonts/smol.bin"
+          "name": "FONT_ICONS",
+          "file": "fonts/icons.bin",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
         },
         {
           "type": "raw",
           "name": "FONT_ICONS",
-          "file": "fonts/icons.bin"
+          "file": "fonts/icons_small.bin",
+          "targetPlatforms": [
+            "basalt",
+            "chalk"
+          ]
         },
         {
           "type": "raw",

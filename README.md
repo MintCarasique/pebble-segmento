@@ -13,13 +13,14 @@ the Pebble 64-color palette the way the original does on Garmin's 64-color MIP s
 - Time 2 (200×228) uses the original's small font set, a 64px clock and the corners of the
   rectangular screen
 - Time and Time Steel (144×168) use the Time 2 layout with a 45px clock, the small LED font
-  shrunk from 9×13 to 7×10 and three data fields
-- Time Round (180×180) packs the Round 2 rows into the smaller circle with the same fonts as
-  Time; sunrise and sunset go without their labels
+  shrunk from 9×13 to 7×10, three data fields, and the status icons shrunk to 0.7 and set 4 px
+  from the edges of the screen
+- Time Round (180×180) packs the Round 2 rows into the smaller circle with the same fonts and
+  icons as Time; sunrise and sunset go without their labels
 - Long condition names get shorter ones where they don't fit ("SHOWERS"), and the first weather
   line drops its spaces
-- Top: sunrise, moon phase and sunset; two weather lines (temperature, wind, chance of
-  precipitation; condition)
+- Top: sunrise ("RISE:"), moon phase and sunset ("SET:"); two weather lines (temperature,
+  wind, chance of precipitation; condition)
 - Clock with unlit segments behind it, side bars for step and active-minute goals
 - Date, then data fields: distance, heart rate (Time 2 only, which has room for a fourth field),
   weekly active minutes, sleep

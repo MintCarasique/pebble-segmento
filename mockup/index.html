@@ -205,8 +205,8 @@ function drawRound(F, T, st) {
 
   // Top: sunrise / moon / sunset
   const off = 20, tdh = labelHeight + halfMarginY;
-  fb.text(F.label, 'SUNRISE:', centerX - off, yn3, 'R', T[C.fieldLbl]);
-  fb.text(F.label, 'SUNSET:', centerX + off, yn3, 'L', T[C.fieldLbl]);
+  fb.text(F.label, 'RISE:', centerX - off, yn3, 'R', T[C.fieldLbl]);
+  fb.text(F.label, 'SET:', centerX + off, yn3, 'L', T[C.fieldLbl]);
   fb.text(F.tiny, v.rise, centerX - off, yn3 + tdh, 'R', T[C.dataVal]);
   fb.text(F.tiny, v.set, centerX + off, yn3 + tdh, 'L', T[C.dataVal]);
   fb.text(F.moon, v.moon, centerX, yn3 + Math.floor((tdh + tinyDataHeight) / 2) + 2, 'C', T[C.moon], true);
@@ -283,9 +283,9 @@ function drawRect(F, T, st) {
   // Top row: sunrise / moon / sunset grouped in the centre, as on the round face;
   // Quiet Time in the left corner, lost phone connection in the right corner
   const yTop = next(20);
-  fb.text(F.labelS, 'SUNRISE:', cx - 16, yTop - 1, 'R', T[C.fieldLbl]);
+  fb.text(F.labelS, 'RISE:', cx - 16, yTop - 1, 'R', T[C.fieldLbl]);
   fb.text(F.label, v.rise, cx - 16, yTop + 6, 'R', T[C.dataVal]);
-  fb.text(F.labelS, 'SUNSET:', cx + 16, yTop - 1, 'L', T[C.fieldLbl]);
+  fb.text(F.labelS, 'SET:', cx + 16, yTop - 1, 'L', T[C.fieldLbl]);
   fb.text(F.label, v.set, cx + 16, yTop + 6, 'L', T[C.dataVal]);
   fb.text(F.moon, v.moon, cx, yTop + 10, 'C', T[C.moon], true);
   // Corner icons share one inset from both edges and one centre line per row;

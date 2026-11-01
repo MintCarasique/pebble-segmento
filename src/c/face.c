@@ -8,7 +8,7 @@
 #include "values.h"
 
 // The fonts by role; package.json picks each role's font and size per platform
-static Font s_clock, s_label, s_sun, s_small, s_field, s_battery, s_icons, s_moon;
+static Font s_clock, s_label, s_sun, s_small, s_field, s_icons, s_moon;
 static uint8_t s_clock_font = 0xFF;
 
 static const uint32_t CLOCK_FONTS[] = {
@@ -25,7 +25,6 @@ void face_load_fonts(void) {
     font_load(&s_sun, RESOURCE_ID_FONT_SUN);
     font_load(&s_small, RESOURCE_ID_FONT_SMALL);
     font_load(&s_field, RESOURCE_ID_FONT_FIELD);
-    font_load(&s_battery, RESOURCE_ID_FONT_BATTERY);
     font_load(&s_icons, RESOURCE_ID_FONT_ICONS);
     font_load(&s_moon, RESOURCE_ID_FONT_MOON);
   }
@@ -39,7 +38,7 @@ void face_load_fonts(void) {
 }
 
 void face_unload_fonts(void) {
-  Font *fonts[] = { &s_clock, &s_label, &s_sun, &s_small, &s_field, &s_battery, &s_icons, &s_moon };
+  Font *fonts[] = { &s_clock, &s_label, &s_sun, &s_small, &s_field, &s_icons, &s_moon };
   for (unsigned i = 0; i < ARRAY_LENGTH(fonts); i++) {
     font_unload(fonts[i]);
   }
@@ -58,16 +57,18 @@ static void draw_bar(int x, int bottom, int percent, int full_height, ThemeColor
   canvas_rect(x, bottom - h, 3, h, color(c));
 }
 
-// "|" and "{" are a lit and an unlit one-pixel column in the small label font
+// The battery level fills its icon in columns: 20 of 7 px, or 15 of 5 in the smaller icon of Time
+// and Time Round; x and y are its top left corner
+#if defined(PBL_PLATFORM_BASALT) || defined(PBL_PLATFORM_CHALK)
+#define BATTERY_COLUMNS 15
+#define BATTERY_LEVEL_H 5
+#else
+#define BATTERY_COLUMNS 20
+#define BATTERY_LEVEL_H 7
+#endif
 static void draw_battery_level(int x, int y) {
-  char level[21];
-  const int lit = (g_values.battery * 20 + 50) / 100;
-  for (int i = 0; i < 20; i++) {
-    level[i] = i < lit ? '|' : '{';
-  }
-  level[20] = '\0';
-  canvas_text(&s_battery, level, x, y, ALIGN_LEFT, false,
-              g_values.battery <= LOW_BATTERY_PERCENT ? GColorRed : color(COLOR_DATA));
+  const int lit = (g_values.battery * BATTERY_COLUMNS + 50) / 100;
+  canvas_rect(x, y, lit, BATTERY_LEVEL_H, g_values.battery <= LOW_BATTERY_PERCENT ? GColorRed : color(COLOR_DATA));
 }
 
 // The original's drawDataField(): label above, unlit "#" cells, the value right-aligned on them
@@ -132,17 +133,18 @@ static void draw_layout(void) {
 
   // Steps between Quiet Time and the phone connection, as in the corners of Time 2 (there is no
   // alarm to show, see HAS_ALARM)
-  const int steps_y = 143, icon_c = steps_y + s_field.line_height / 2;
+  const int steps_y = 145, icon_c = steps_y + s_field.line_height / 2;
   if (!g_settings.hide_unlit) {
     canvas_text(&s_field, "#####", cx - half5 + 3, steps_y, ALIGN_LEFT, false, color(COLOR_FIELD_BG));
   }
   canvas_text(&s_field, g_values.bottom, cx + half5 + 3, steps_y, ALIGN_RIGHT, false, color(COLOR_DATA));
-  canvas_icon(&s_icons, 'D', cx - half5 - 4, icon_c, ALIGN_RIGHT, icon_color(g_values.quiet));
-  canvas_icon(&s_icons, g_values.connected ? 'L' : 'M', cx + half5 + 6, icon_c, ALIGN_LEFT,
+  canvas_icon(&s_icons, 'D', cx - half5 - 3, icon_c, ALIGN_RIGHT, icon_color(g_values.quiet));
+  canvas_icon(&s_icons, g_values.connected ? 'L' : 'M', cx + half5 + 5, icon_c, ALIGN_LEFT,
               icon_color(!g_values.connected));
 
-  const GPoint battery = canvas_icon(&s_icons, 'B', cx - 13, 164, ALIGN_LEFT, GColorDarkGray);
-  draw_battery_level(battery.x + 3, battery.y + 3);
+  const int battery_w = canvas_icon_size(&s_icons, 'B').w;
+  const GPoint battery = canvas_icon(&s_icons, 'B', cx - battery_w / 2, 167, ALIGN_LEFT, GColorDarkGray);
+  draw_battery_level(battery.x + 2, battery.y + 4);
 }
 
 #elif defined(PBL_ROUND)
@@ -160,8 +162,8 @@ static void draw_layout(void) {
 
   // Sunrise, moon, sunset
   const int offset = 20, top_h = label_h + half_margin_y;
-  canvas_text(&s_label, "SUNRISE:", center_x - offset, yn3, ALIGN_RIGHT, false, color(COLOR_FIELD_LABEL));
-  canvas_text(&s_label, "SUNSET:", center_x + offset, yn3, ALIGN_LEFT, false, color(COLOR_FIELD_LABEL));
+  canvas_text(&s_label, "RISE:", center_x - offset, yn3, ALIGN_RIGHT, false, color(COLOR_FIELD_LABEL));
+  canvas_text(&s_label, "SET:", center_x + offset, yn3, ALIGN_LEFT, false, color(COLOR_FIELD_LABEL));
   canvas_text(&s_sun, g_values.sunrise, center_x - offset, yn3 + top_h, ALIGN_RIGHT, false, color(COLOR_DATA));
   canvas_text(&s_sun, g_values.sunset, center_x + offset, yn3 + top_h, ALIGN_LEFT, false, color(COLOR_DATA));
   canvas_text(&s_moon, g_values.moon, center_x, yn3 + (top_h + tiny_h) / 2 + 2, ALIGN_CENTER, true, color(COLOR_MOON));
@@ -203,19 +205,30 @@ static void draw_layout(void) {
 
   const int battery_y = 260 - 20;
   canvas_text(&s_icons, "B", center_x, battery_y, ALIGN_CENTER, false, GColorDarkGray);
-  draw_battery_level(center_x - 11, battery_y + 3);
+  draw_battery_level(center_x - 11, battery_y + 6);
 }
 
 #else
 
+// An icon in a corner of the screen, its visible pixels 4 px from both edges
+static GPoint corner_icon(char icon, bool right, bool bottom, GColor c) {
+  const int inset = 4;
+  const GSize size = canvas_icon_size(&s_icons, icon);
+  const int top = bottom ? PBL_DISPLAY_HEIGHT - inset - size.h : inset;
+  return canvas_icon(&s_icons, icon, right ? PBL_DISPLAY_WIDTH - 1 - inset : inset, top + (size.h - 1) / 2,
+                     right ? ALIGN_RIGHT : ALIGN_LEFT, c);
+}
+
 // Time 2 and the 144 x 168 watches: the same rows spread over the screen with equal gaps, the
-// sun and moon grouped as on the round face, status icons in the corners
+// sun and moon grouped as on the round face, status icons in the corners: on the top and bottom
+// rows of Time 2, in the very corners of the smaller screen
 static void draw_layout(void) {
   const int w = PBL_DISPLAY_WIDTH, h = PBL_DISPLAY_HEIGHT;
   const int cx = w / 2, bar_w = 3, edge = 5, inset = 4;
   const int small_h = s_small.line_height, field_h = s_field.line_height;
   const int cell_w = canvas_text_width(&s_field, "#"), half5 = 5 * cell_w / 2;
-  const int sun_offset = w >= 200 ? 16 : 12;  // the labels stay clear of the corner icons
+  const bool corners = w < 200;
+  const int sun_offset = corners ? 14 : 16;
   const int clock_h = s_clock.line_height;
   const int half_clock_w = (canvas_text_width(&s_clock, "#####") + 1) / 2;
 
@@ -235,14 +248,19 @@ static void draw_layout(void) {
 
   // Sunrise, moon, sunset; Quiet Time and the phone connection in the corners
   const int top_c = top[0] + 10;
-  canvas_text(&s_label, "SUNRISE:", cx - sun_offset, top[0] - 1, ALIGN_RIGHT, false, color(COLOR_FIELD_LABEL));
+  canvas_text(&s_label, "RISE:", cx - sun_offset, top[0] - 1, ALIGN_RIGHT, false, color(COLOR_FIELD_LABEL));
   canvas_text(&s_sun, g_values.sunrise, cx - sun_offset, top[0] + 6, ALIGN_RIGHT, false, color(COLOR_DATA));
-  canvas_text(&s_label, "SUNSET:", cx + sun_offset, top[0] - 1, ALIGN_LEFT, false, color(COLOR_FIELD_LABEL));
+  canvas_text(&s_label, "SET:", cx + sun_offset, top[0] - 1, ALIGN_LEFT, false, color(COLOR_FIELD_LABEL));
   canvas_text(&s_sun, g_values.sunset, cx + sun_offset, top[0] + 6, ALIGN_LEFT, false, color(COLOR_DATA));
   canvas_text(&s_moon, g_values.moon, cx, top_c, ALIGN_CENTER, true, color(COLOR_MOON));
-  canvas_icon(&s_icons, 'D', inset, top_c, ALIGN_LEFT, icon_color(g_values.quiet));
-  canvas_icon(&s_icons, g_values.connected ? 'L' : 'M', w - 1 - inset, top_c, ALIGN_RIGHT,
-              icon_color(!g_values.connected));
+  const char phone = g_values.connected ? 'L' : 'M';
+  if (corners) {
+    corner_icon('D', false, false, icon_color(g_values.quiet));
+    corner_icon(phone, true, false, icon_color(!g_values.connected));
+  } else {
+    canvas_icon(&s_icons, 'D', inset, top_c, ALIGN_LEFT, icon_color(g_values.quiet));
+    canvas_icon(&s_icons, phone, w - 1 - inset, top_c, ALIGN_RIGHT, icon_color(!g_values.connected));
+  }
 
   canvas_text(&s_small, g_values.weather1, cx, top[1], ALIGN_CENTER, false, color(COLOR_DATA));
   canvas_text(&s_small, g_values.weather2, cx, top[2], ALIGN_CENTER, false, color(COLOR_DATA));
@@ -267,9 +285,16 @@ static void draw_layout(void) {
     canvas_text(&s_field, "#####", cx - half5 + 3, steps_y, ALIGN_LEFT, false, color(COLOR_FIELD_BG));
   }
   canvas_text(&s_field, g_values.bottom, cx + half5 + 3, steps_y, ALIGN_RIGHT, false, color(COLOR_DATA));
-  const GPoint battery = canvas_icon(&s_icons, 'B', inset, bottom_c, ALIGN_LEFT, GColorDarkGray);
-  draw_battery_level(battery.x + 3, battery.y + 3);
-  if (HAS_ALARM) {
+  if (corners) {
+    const GPoint battery = corner_icon('B', false, true, GColorDarkGray);
+    draw_battery_level(battery.x + 2, battery.y + 4);
+  } else {
+    const GPoint battery = canvas_icon(&s_icons, 'B', inset, bottom_c, ALIGN_LEFT, GColorDarkGray);
+    draw_battery_level(battery.x + 3, battery.y + 6);
+  }
+  if (HAS_ALARM && corners) {
+    corner_icon('A', true, true, icon_color(g_values.alarm));
+  } else if (HAS_ALARM) {
     canvas_icon(&s_icons, 'A', w - 1 - inset, bottom_c, ALIGN_RIGHT, icon_color(g_values.alarm));
   }
 }
