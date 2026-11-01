@@ -15,6 +15,7 @@ bool health_available(HealthMetric metric);
 bool health_available_since(HealthMetric metric, time_t start);
 // Sum of a metric from start until now
 int health_sum_since(HealthMetric metric, time_t start);
-// Duration of the most recent completed sleep activity in the last 36 hours.
+// Sleep in the most recent completed night (sessions less than two hours apart) that ended in
+// the last 36 hours
 bool health_last_sleep_seconds(int *seconds);
 int health_now(HealthMetric metric);

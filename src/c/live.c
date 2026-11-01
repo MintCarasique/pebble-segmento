@@ -1,5 +1,7 @@
 #include "live.h"
 
+#include "config.h"
+
 struct tm *shown_time(struct tm *t) {
 #if defined(SEGMENTO_DEMO)
   // 20:42 on Thursday, 29 October 2026, as in the original's screenshot and the mockup
@@ -83,22 +85,47 @@ int health_sum_since(HealthMetric metric, time_t start) {
 }
 
 #if !defined(SEGMENTO_DEMO)
+// Sleep sessions less than this apart belong to the same night: Health splits a night where you
+// woke up for a while into several sessions
+#define SLEEP_GAP_S (2 * SECONDS_PER_HOUR)
+
 typedef struct {
   time_t now;
   bool sleeping;
+  bool skipping;     // still going through the night that hasn't ended yet
   bool found;
+  time_t earliest;   // start of the earliest session counted or skipped so far
   int seconds;
 } LastSleep;
 
+// Backward iteration visits the most recently ended sessions first
 static bool last_sleep_callback(HealthActivity activity, time_t start, time_t end, void *context) {
   LastSleep *sleep = context;
-  if (activity != HealthActivitySleep || start >= end || end > sleep->now ||
-      (sleep->sleeping && end >= sleep->now)) {
+  if (activity != HealthActivitySleep || start >= end || end > sleep->now) {
     return true;
   }
-  sleep->seconds = (int)(end - start);
+  const bool same_night = end + SLEEP_GAP_S >= sleep->earliest;
+  if (sleep->sleeping && end >= sleep->now) {
+    sleep->skipping = true;
+    sleep->earliest = start;
+    return true;
+  }
+  if (sleep->skipping && same_night) {
+    sleep->earliest = MIN(start, sleep->earliest);
+    return true;
+  }
+  if (sleep->found && !same_night) {
+    return false;
+  }
+  // Overlapping sessions count once
+  const time_t counted_end = sleep->found ? MIN(end, sleep->earliest) : end;
+  if (counted_end > start) {
+    sleep->seconds += (int)(counted_end - start);
+  }
+  sleep->earliest = sleep->found ? MIN(start, sleep->earliest) : start;
+  sleep->skipping = false;
   sleep->found = true;
-  return false;  // Backward iteration visits the most recently ended activity first.
+  return true;
 }
 #endif
 
