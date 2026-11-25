@@ -27,6 +27,28 @@
       "location",
       "configurable"
     ],
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To show the weather where you are",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "open-meteo.com"
+          ]
+        },
+        "reason": "To get the forecast from Open-Meteo when no weather plugin can",
+        "required": false
+      },
+      {
+        "name": "Health",
+        "reason": "To show steps, distance, active minutes, sleep and heart rate",
+        "required": false
+      }
+    ],
     "messageKeys": [
       "REQUEST_WEATHER",
       "TEMP",

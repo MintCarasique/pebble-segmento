@@ -1,9 +1,12 @@
-// Fetches weather from Open-Meteo (no API key needed) for the phone's location or a fixed city
-// from the settings and sends it to the watch, which asks for a refresh on its own schedule.
+// Sends the watch the weather, which asks for a refresh on its own schedule. For the phone's
+// location it comes from the user's weather plugin (Pebble app 2.0+), else from Open-Meteo (no
+// API key needed); a fixed city from the settings always goes to Open-Meteo, since plugins only
+// know the places saved in the Pebble app.
 
 var Clay = require('@rebble/clay');
 var clayConfig = require('./config');
 var messageKeys = require('message_keys');
+var pluginWeather = require('./plugin-weather');
 var clay = null;
 var weatherRequestId = 0;
 
@@ -89,10 +92,42 @@ function sendWeather(weather) {
     SUNRISE: minutesOfDay(weather.daily.sunrise[0]),
     SUNSET: minutesOfDay(weather.daily.sunset[0])
   };
+  send(message);
+}
+
+function send(message) {
   Pebble.sendAppMessage(message, function() {
     console.log('Weather sent: ' + JSON.stringify(message));
   }, function(e) {
     console.log('Weather send failed: ' + JSON.stringify(e));
+  });
+}
+
+// A plugin reading (metric, see plugin-weather.js) -> the keys Open-Meteo fills
+function sendPluginWeather(reading) {
+  var message = {
+    TEMP: Math.round(reading.tempC * 10),
+    CODE: reading.wmo,
+    WIND: reading.windKmh === null ? 0 : Math.round(reading.windKmh / 3.6 * 10),
+    WIND_DIR: reading.windFromDeg === null ? -1 : reading.windFromDeg,
+    PRECIP: reading.precipPct === null ? -1 : reading.precipPct,
+    SUNRISE: reading.sunriseMin,
+    SUNSET: reading.sunsetMin
+  };
+  send(message);
+}
+
+// Asks the plugin for the weather at position ({ lat, lon } or null), then fallback() if it can't
+function fetchWeatherFromPlugin(position, requestId, fallback) {
+  pluginWeather.request(position, function(reading) {
+    if (requestId === weatherRequestId) {
+      sendPluginWeather(reading);
+    }
+  }, function(reason) {
+    if (requestId === weatherRequestId) {
+      console.log('Weather plugin unavailable: ' + reason);
+      fallback();
+    }
   });
 }
 
@@ -139,11 +174,21 @@ function fetchWeather() {
     return;
   }
   navigator.geolocation.getCurrentPosition(function(pos) {
-    if (requestId === weatherRequestId) {
-      fetchWeatherAt(pos.coords.latitude.toFixed(3), pos.coords.longitude.toFixed(3), requestId);
+    if (requestId !== weatherRequestId) {
+      return;
     }
+    var lat = pos.coords.latitude;
+    var lon = pos.coords.longitude;
+    fetchWeatherFromPlugin({ lat: lat, lon: lon }, requestId, function() {
+      fetchWeatherAt(lat.toFixed(3), lon.toFixed(3), requestId);
+    });
   }, function(e) {
+    if (requestId !== weatherRequestId) {
+      return;
+    }
+    // The plugin knows the places saved in the Pebble app even without the phone's position
     console.log('Location failed: ' + e.message);
+    fetchWeatherFromPlugin(null, requestId, function() {});
   }, { timeout: 15000, maximumAge: 10 * 60 * 1000 });
 }
 

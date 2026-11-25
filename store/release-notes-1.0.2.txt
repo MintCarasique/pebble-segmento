@@ -1,1 +1,2 @@
 • Align data field values with their unlit background segments.
+• On the Pebble app 2.0 and newer, the weather comes from your weather plugin; without one, from Open-Meteo as before.

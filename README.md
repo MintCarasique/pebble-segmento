@@ -37,7 +37,13 @@ or notification count, and no heart rate on the watches without the sensor.
 
 Settings page: color theme, clock font (34, 17 or 7 segments, 17 rounded, dots), unlit
 segments, 12/24-hour time, the data fields, step and active-minute goals, units, hemisphere for
-the moon, and weather from Open-Meteo for the current location or a fixed city.
+the moon, and weather for the current location or a fixed city.
+
+Weather: on the Pebble app 2.0 and newer it comes from the user's weather plugin (source
+`weather/location`, the saved place nearest to the phone, see `src/pkjs/plugin-weather.js`);
+without one, for a place far from the saved ones, or for a fixed city it comes from Open-Meteo.
+The manifest declares `usesPermissions` (Location, Internet for open-meteo.com, Health), which
+manifest version 2 needs since SDK 4.44.
 
 ## Build
 
