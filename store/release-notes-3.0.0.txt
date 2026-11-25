@@ -1,0 +1,2 @@
+• On the Pebble app 2.0 and newer, the weather comes from your weather plugin, for the saved place nearest to you; without one, or far from your saved places, from Open-Meteo as before. A fixed city from the settings still uses Open-Meteo.
+• The face asks for the permissions it uses (location, internet for Open-Meteo, health), as the Pebble app 2.0 requires.
